@@ -21,7 +21,7 @@ ACTP places a layered set of MT5 pending orders from a trade plan you paste in (
   </a>
 </p>
 
-> The video shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.2.0.
+> The video shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.3.0.
 
 ## 💻 Requirements
 
@@ -38,7 +38,7 @@ Before installing ACTP, make sure you have:
 
 Download the latest ACTP release from the official GitHub Releases page:
 
-**[CLICK HERE TO DOWNLOAD ACTP – LATEST RELEASE](https://github.com/ALtera21/ACTP/releases/download/v2.2.0/dist.zip)**
+**[CLICK HERE TO DOWNLOAD ACTP – LATEST RELEASE](https://github.com/ALtera21/ACTP/releases/download/v2.3.0/dist.zip)**
 
 1. Download the provided `.zip` file under **Assets**.
 2. Extract the ZIP file to your preferred directory.
@@ -52,13 +52,13 @@ Example:
 C:\ACTP
 ```
 
-**Verify your download (v2.2.0):** in PowerShell run
+**Verify your download (v2.3.0):** in PowerShell run
 ```powershell
 Get-FileHash .\dist.zip -Algorithm SHA256
 ```
-and compare with: `09450b04ee4a88e2608dce24c04cc2d52611bea77fe796aa9bc2374113b08494`
+and compare with: `a93eef2d596b39f3e2923d4885e188872d587b836f38aaddfbe0542d908e90e8`
 
-**Updating from v2.0.x or v2.1.x:** close ACTP, extract v2.2.0 into a new folder and run it. Your settings and saved state in `%APPDATA%\ACTP` carry over, and plans that are still open keep running. A choice you already saved (for example Auto-TP off) is kept; the new defaults only apply to settings that were never saved.
+**Updating from v2.0.x, v2.1.x or v2.2.0:** close ACTP, extract v2.3.0 into a new folder and run it. Your settings and saved state in `%APPDATA%\ACTP` carry over, and plans that are still open keep running. A choice you already saved (for example Auto-TP off) is kept; the new defaults only apply to settings that were never saved.
 
 **Updating from v1.1.0:** the same steps. Plans still open from v1.1.0 keep their old hold-timer Cut Loss.
 
@@ -105,7 +105,7 @@ Limits: 2 to 200 layers per side, at most 400 orders per plan, prices with 2 dec
 | **Send** | Parses the message, shows a summary (including how many layers would fill at market right now), and sends it after you confirm. |
 | **Clear** | Empties the paste box. |
 | **Settings...** | Opens the settings window. Changes apply after a restart (ACTP offers one). |
-| **Reconcile (clear halt)** | After a failed operation ACTP stops (status shows HALTED). Check MT5, press this to re-read it, then Send the same message again to resume. (Think of this as a refresh button) With **Auto reconcile** ticked in Settings, ACTP does this by itself every 10 seconds while HALTED (see "Auto reconcile"). |
+| **Reconcile (clear halt)** | After a failed operation ACTP stops (status shows HALTED). Check MT5, press this to re-read it, then Send the same message again to resume. (Think of this as a refresh button) With **Auto reconcile** ticked in Settings, ACTP does this by itself after a timeout or lost connection (see "Auto reconcile"). |
 | **KILL ALL** | Cancels every pending ACTP order and closes every open ACTP position, in every plan. |
 | **Close all positions** | Closes open positions only. Pending orders stay. |
 | **Close profitable only** | Closes only the positions currently in profit. Spread is counted; swap and commission are not. |
@@ -199,7 +199,7 @@ The **Manual Input** tab lets you build a plan without a WhatsApp message. Fill 
 
 **One price per side.** Instead of two ranges you can type just **one price on the SELL side and one on the BUY side** (either box) and press **add both buy and sell PO range**. The SELL price is the ceiling (sell distal) and the BUY price is the floor (buy distal). The TP of both sides is exactly in the middle, and each proximal end sits halfway between its distal end and the TP. With 0 = floor and 1 = ceiling, and the default Stop loss multiple of 3, the levels are: Stop loss -0.75, Cut loss -0.075, BUY distal 0, BUY proximal 0.25, TP 0.5, SELL proximal 0.75, SELL distal 1, Cut loss 1.075, Stop loss 1.75. Grey hints beside the boxes show the worked-out range and TP before you send.
 
-**Pips.** Next to each range, ACTP shows how wide it is in pips (1 pip = 0.10), also in the one-price-per-side mode, where it shows the pips of the worked-out range. Untick **Show pip counts** in Settings to hide them, here and under the paste box.
+**Pips.** Next to each range, ACTP shows how wide it is in pips (1 pip = 0.10), also in the one-price-per-side mode, where it shows the pips of the worked-out range.
 
 Layers and lots come from the **Layer amount** and **MultiLayer** boxes. The tab writes a normal `PLAN` text and sends it through the same checks as a pasted message, so you get the same summary and confirm popup.
 
@@ -209,9 +209,13 @@ Layers and lots come from the **Layer amount** and **MultiLayer** boxes. The tab
 
 ### Auto reconcile
 
-When an operation fails and ACTP cannot tell what MT5 did (a timeout, a lost connection), ACTP stops and shows **HALTED** until you press **Reconcile**. Tick **Auto reconcile** in Settings (off by default) and ACTP presses it for you: while HALTED it reads MT5 again every 10 seconds, and when MT5 answers it clears the halt and writes `AUTO RECONCILE: Reconciled. N active orders.` in the log. If MT5 still does not answer, the failure is logged once.
+When an operation fails and ACTP cannot tell what MT5 did (a timeout, a lost connection), ACTP stops and shows **HALTED** until you press **Reconcile**. Tick **Auto reconcile** in Settings (off by default) and ACTP presses it for you after such a lost answer: it reads MT5 again every 10 seconds, and when MT5 answers it clears the halt and writes `AUTO RECONCILE: Reconciled. N active orders.` in the log. If MT5 still does not answer, the failure is logged once.
 
-Reconciling only re-reads MT5. It does **not** send the failed plan again. Check in MT5 whether that plan was placed and, if not, send it again. Orders that are still open keep their SL/TP either way.
+- **Only for a lost answer.** A halt for any other reason (a refused order, an invalid price from the broker, a failed save, too many layers that would fill at market) is **not** cleared by itself. The log says why and tells you to check MT5 and press **Reconcile**.
+- **Not forever.** After 3 automatic reconciles within 10 minutes ACTP stops doing it and stays halted until you press Reconcile.
+- **Half-placed plans are reported.** If a halt cut a plan short, the log says for example `Alpha: placing was cut short, 3 of 12 layers are in MT5. Send the same message again to place the rest.` Pressing Reconcile by hand shows the same line. Send the same message again and only the missing layers are placed.
+
+Reconciling only re-reads MT5. It never sends a plan again by itself. Orders that are still open keep their SL/TP either way.
 
 ### MultiLayer
 
@@ -226,7 +230,7 @@ The **MultiLayer** box under the paste box lets you choose the size of every lay
   <img src="docs/multilayer.gif" width="500" alt="Typing a MultiLayer list and seeing the lot of each layer">
 </p>
 
-> The GIF shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.2.0.
+> The GIF shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.3.0.
 
 - **Layer 1 is the first price the market reaches** (BUY: the highest entry, SELL: the lowest entry). The larger lots in the examples above are the deepest layers.
 - The list sets the layer count too. ACTP spreads that many layers evenly across the plan's area, whatever number of layers the message says.
@@ -294,7 +298,6 @@ Set these in **Settings...** (or on the main window where noted). Defaults are s
 | Auto remove | Off | On / Off | See "Auto remove". Main window. |
 | Auto remove percent | 90 | 1 to 100 | Main window. |
 | Max layers at market per side | 3 | 0 to 200 | See "Late plans". |
-| Show pip counts | On | On / Off | Pip count of each range beside the Manual Input boxes and under the paste box. |
 | Auto reconcile | Off | On / Off | See "Auto reconcile". |
 | Manual SL = x range | 3 | 0.1 to 100 | Default Stop loss distance of the Manual Input tab. |
 | Auto cut loss | On | On / Off | See "Cut Loss". |
