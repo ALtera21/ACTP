@@ -105,6 +105,7 @@ class ExecutionManager:
         self._scl_enabled = bool(scl_enabled)
         self._plans: dict[str, dict[str, Any]] = {}
         self._completed: set[str] = set()
+        self._halt_auto = False
         self._names: dict[str, str] = {}
         self._cut_rules: dict[str, dict[str, Any]] = {}
         self._current_message_id: str | None = None
@@ -155,6 +156,33 @@ class ExecutionManager:
     @property
     def halt_reason(self) -> str | None:
         return self._halt_reason
+
+    @property
+    def halt_auto(self) -> bool:
+        """True when the halt came from a lost answer (timeout, connection):
+        the only kind Auto reconcile may clear by itself."""
+        return self._halt_reason is not None and self._halt_auto
+
+    def interrupted_plan(
+        self, active_orders: list[BrokerOrder]
+    ) -> dict[str, Any] | None:
+        """The current plan if its placing was cut short (a halt in the
+        middle), with how many of its layers are in MT5. Sending the same
+        message again places the rest."""
+        message_id = self._current_message_id
+        if (message_id is None or message_id in self._completed
+                or message_id not in self._plans):
+            return None
+        try:
+            expected: int | None = len(
+                build_plan_preview(self._plans[message_id]))
+        except (KeyError, ValueError, TypeError, ArithmeticError):
+            expected = None
+        return {
+            "name": self.plan_name(message_id),
+            "placed": len(_placed_indexes(f"{message_id}:", active_orders)),
+            "expected": expected,
+        }
 
     # ---- Public operations -------------------------------------------
 
@@ -507,6 +535,7 @@ class ExecutionManager:
 
         active = [order for order in orders if order.status in ACTIVE]
         self._halt_reason = None
+        self._halt_auto = False
         return ReconcileResult(active_orders=active)
 
     def close_all(self) -> dict[str, int]:
@@ -667,7 +696,8 @@ class ExecutionManager:
                     except BrokerRejected:
                         refused = True  # definitely not applied; retry later
                     except BrokerUnavailable as exc:
-                        raise self._halt(f"modify_sltp failed: {exc}") from exc
+                        raise self._halt(f"modify_sltp failed: {exc}",
+                                         auto=True) from exc
                     else:
                         modified += 1
                 if refused:
@@ -955,7 +985,8 @@ class ExecutionManager:
                 except BrokerRejected:
                     result[f"refused_{name}"] += 1  # ACTP watches the price
                 except BrokerUnavailable as exc:
-                    raise self._halt(f"modify_sltp failed: {exc}") from exc
+                    raise self._halt(f"modify_sltp failed: {exc}",
+                                     auto=True) from exc
                 else:
                     result[f"hard_{name}"] += 1
         return result
@@ -1038,15 +1069,20 @@ class ExecutionManager:
                 "Call reconcile() first."
             )
 
-    def _halt(self, reason: str) -> ExecutionHalted:
+    def _halt(self, reason: str, auto: bool = False) -> ExecutionHalted:
+        """`auto`: the broker's answer was lost (timeout, connection), so a
+        plain re-read of MetaTrader is enough to carry on."""
         self._halt_reason = reason
+        self._halt_auto = auto
         return ExecutionHalted(reason)
 
     def _call(self, description: str, action: Callable[[], T]) -> T:
         try:
             return action()
         except BrokerError as exc:
-            raise self._halt(f"{description} failed: {exc}") from exc
+            raise self._halt(
+                f"{description} failed: {exc}",
+                auto=isinstance(exc, BrokerUnavailable)) from exc
 
     def _release(self, order: BrokerOrder) -> str:
         """Cancel a pending order or close a filled one."""
@@ -1084,7 +1120,9 @@ class ExecutionManager:
             else:
                 result["closed"] += 1
         if first_error is not None:
-            raise self._halt(f"close/cancel failed: {first_error}") from first_error
+            raise self._halt(
+                f"close/cancel failed: {first_error}",
+                auto=isinstance(first_error, BrokerUnavailable)) from first_error
         return result
 
     def _close_orders(

@@ -61,7 +61,7 @@ RED_TEXT = P["red_text"]
 DANGER_BG = P["danger_bg"]
 BUY_GREEN = "#2e7d32"
 SELL_RED = "#d30404"   # a lighter orange-red, so it can't be mistaken for KILL ALL (#b00020)
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 
 RISK_TEXT = (
     "ACTP places REAL orders on whichever MetaTrader 5 account is logged in, "
@@ -605,7 +605,6 @@ class SettingsDialog:
         self.legacy = tk.BooleanVar(value=config.CUT_LOSS_MODE == "legacy")
         self.slm = tk.StringVar(value=format(
             config.STOP_LOSS_MULTIPLE.normalize(), "f"))
-        self.show_pips = tk.BooleanVar(value=config.SHOW_PIPS)
         self.auto_reconcile = tk.BooleanVar(value=config.AUTO_RECONCILE)
         self.presets = dict(config.SAVED_MULTILAYERS)
         self.ask = {key: tk.BooleanVar(value=config.CONFIRM.get(key, True))
@@ -708,12 +707,8 @@ class SettingsDialog:
         ).grid(row=12, column=0, columnspan=3, sticky="w", **pad)
 
         tk.Checkbutton(
-            win, text="Show pip counts next to the ranges (Manual Input and "
-                      "a pasted message)", variable=self.show_pips,
-        ).grid(row=13, column=0, columnspan=3, sticky="w", **pad)
-        tk.Checkbutton(
-            win, text="Auto reconcile: when ACTP is HALTED, re-read MT5 by "
-                      "itself every 10 seconds", variable=self.auto_reconcile,
+            win, text="Auto reconcile: after a timeout or lost connection, "
+                      "re-read MT5 by itself", variable=self.auto_reconcile,
         ).grid(row=14, column=0, columnspan=3, sticky="w", **pad)
 
         self.make_shortcut = tk.BooleanVar(value=True)
@@ -893,7 +888,6 @@ class SettingsDialog:
                 "cut_loss_mode": "legacy" if self.legacy.get() else "candle",
                 "cut_loss_timeframe": config.CUT_LOSS_TIMEFRAME,
                 "stop_loss_multiple": self.slm.get(),
-                "show_pips": self.show_pips.get(),
                 "auto_reconcile": self.auto_reconcile.get(),
                 "layer_amount": self.current_layer_amount(),
                 "saved_multilayers": self.presets,
@@ -980,7 +974,10 @@ def make_manager() -> tuple[ExecutionManager, Any, str, bool]:
 
 class App:
     _auto_reconcile_at: float | None = None  # auto reconcile timer
+    _auto_history: list = []  # when auto reconcile cleared a halt
     _auto_fail_logged = False
+    _auto_notice: str | None = None
+    _auto_stop_logged = False
     def __init__(
         self,
         root: tk.Tk,
@@ -1038,9 +1035,9 @@ class App:
         self.pip_preview = tk.Label(
             paste_tab, text="", anchor="w", fg=P["fg"],
             font=("TkDefaultFont", 10, "bold"))
-        if config.SHOW_PIPS:  # pips of each side, before you press Send
-            self.pip_preview.pack(fill="x")
-            self.box.bind("<<Modified>>", self.update_pip_preview)
+        # pips of each side, before you press Send
+        self.pip_preview.pack(fill="x")
+        self.box.bind("<<Modified>>", self.update_pip_preview)
         self.build_manual(manual_tab)
 
         multi_row = tk.Frame(root)
@@ -1641,7 +1638,7 @@ class App:
         for side in SIDES:
             notes = default_notes(
                 side, values, config.STOP_LOSS_MULTIPLE,
-                config.PIP_SIZE if config.SHOW_PIPS else None)
+                config.PIP_SIZE)
             for key in ("range", "cl", "sl", "tp"):
                 self.mnotes[f"{side}_{key}"].configure(text=notes[key])
 
@@ -2354,9 +2351,10 @@ class App:
         except Exception:
             pass
 
-    def reconcile(self, auto: bool = False) -> None:
-        """Re-read MT5 and clear the halt. `auto`: called by the timer, so
-        a failure is logged only once per halt."""
+    def reconcile(self, auto: bool = False) -> bool:
+        """Re-read MT5 and clear the halt. Returns True when it worked.
+        `auto`: called by the timer, so a failure is logged only once."""
+        prefix = "AUTO RECONCILE: " if auto else ""
         try:
             self.broker.connect()  # re-attach if the terminal restarted
         except BrokerError as exc:
@@ -2369,30 +2367,53 @@ class App:
             if not auto or not self._auto_fail_logged:
                 self.log(str(exc))
                 self._auto_fail_logged = auto
-        else:
-            self._auto_fail_logged = False
-            prefix = "AUTO RECONCILE: " if auto else ""
-            self.log(
-                f"{prefix}Reconciled. {len(result.active_orders)} active "
-                "orders."
-                + (" Check that the plan that failed was placed; send it "
-                   "again if not." if auto else "")
-            )
+            self.refresh_status()
+            return False
+        self._auto_fail_logged = False
+        self.log(f"{prefix}Reconciled. {len(result.active_orders)} active orders.")
+        cut = self.manager.interrupted_plan(result.active_orders)
+        if cut is not None:
+            of = "" if cut["expected"] is None else f" of {cut['expected']}"
+            self.log(f"{prefix}{cut['name']}: placing was cut short, "
+                     f"{cut['placed']}{of} layers are in MT5. Send the same "
+                     "message again to place the rest.")
+        elif auto:
+            self.log(f"{prefix}No half-placed plan found.")
         self.refresh_status()
+        return True
 
     def auto_reconcile_step(self) -> None:
-        """Every second: while HALTED and the setting is on, try to
-        reconcile every 10 seconds."""
+        """Every second: with Auto reconcile on, clear a halt that came from a
+        lost answer (timeout, connection) by re-reading MT5 every 10 seconds.
+        Any other halt, or 3 halts in 10 minutes, is left for you."""
         if not config.AUTO_RECONCILE or not self.manager.halted:
             self._auto_reconcile_at = None
-            self._auto_fail_logged = False
+            self._auto_notice = None
+            return
+        reason = self.manager.halt_reason
+        if self._auto_notice != reason:  # say it once per halt
+            self._auto_notice = reason
+            if not self.manager.halt_auto:
+                self.log("AUTO RECONCILE: not trying, this halt needs you "
+                         f"({reason}). Check MT5, then press Reconcile.")
+        if not self.manager.halt_auto:
             return
         now = time.monotonic()
+        self._auto_history = [t for t in self._auto_history if now - t < 600]
+        if len(self._auto_history) >= 3:
+            if not self._auto_stop_logged:
+                self._auto_stop_logged = True
+                self.log("AUTO RECONCILE: stopped, ACTP halted 3 times in 10 "
+                         "minutes. Check MT5 and your connection, then press "
+                         "Reconcile.")
+            return
+        self._auto_stop_logged = False
         if self._auto_reconcile_at is None:  # first second of the halt
             self._auto_reconcile_at = now
         if now - self._auto_reconcile_at >= 10:
             self._auto_reconcile_at = now
-            self.reconcile(auto=True)
+            if self.reconcile(auto=True):
+                self._auto_history.append(now)
 
     def kill(self) -> None:
         if not confirm_action(

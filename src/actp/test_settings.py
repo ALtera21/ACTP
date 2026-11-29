@@ -171,10 +171,10 @@ def test_auto_remove_settings_are_checked(tmp_path):
         validate({"auto_remove": "yes"})
 
 
-def test_pips_and_auto_reconcile_settings():
+def test_auto_reconcile_setting():
     out = validate({})
-    assert (out["show_pips"], out["auto_reconcile"]) == (True, False)
+    assert out["auto_reconcile"] is False
     assert validate({"auto_reconcile": True})["auto_reconcile"] is True
-    for bad in ({"show_pips": "yes"}, {"auto_reconcile": 1}):
+    for bad in ({"auto_reconcile": 1},):
         with pytest.raises(ValueError):
             validate(bad)
