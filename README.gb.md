@@ -21,7 +21,7 @@ ACTP places a layered set of MT5 pending orders from a trade plan you paste in (
   </a>
 </p>
 
-> The video shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.1.0.
+> The video shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.2.0.
 
 ## 💻 Requirements
 
@@ -38,7 +38,7 @@ Before installing ACTP, make sure you have:
 
 Download the latest ACTP release from the official GitHub Releases page:
 
-**[CLICK HERE TO DOWNLOAD ACTP – LATEST RELEASE](https://github.com/ALtera21/ACTP/releases/download/v2.1.1/dist.zip)**
+**[CLICK HERE TO DOWNLOAD ACTP – LATEST RELEASE](https://github.com/ALtera21/ACTP/releases/download/v2.2.0/dist.zip)**
 
 1. Download the provided `.zip` file under **Assets**.
 2. Extract the ZIP file to your preferred directory.
@@ -52,13 +52,13 @@ Example:
 C:\ACTP
 ```
 
-**Verify your download (v2.1.0):** in PowerShell run
+**Verify your download (v2.2.0):** in PowerShell run
 ```powershell
 Get-FileHash .\dist.zip -Algorithm SHA256
 ```
-and compare with: `b845b7dcb5b483abd13a72c0a14a9e976c885d8f99337f828ee497d7b18848af`
+and compare with: `09450b04ee4a88e2608dce24c04cc2d52611bea77fe796aa9bc2374113b08494`
 
-**Updating from v2.0.x:** close ACTP, extract v2.1.0 into a new folder and run it. Your settings and saved state in `%APPDATA%\ACTP` carry over, and plans that are still open keep running. A choice you already saved (for example Auto-TP off) is kept; the new defaults only apply to settings that were never saved.
+**Updating from v2.0.x or v2.1.x:** close ACTP, extract v2.2.0 into a new folder and run it. Your settings and saved state in `%APPDATA%\ACTP` carry over, and plans that are still open keep running. A choice you already saved (for example Auto-TP off) is kept; the new defaults only apply to settings that were never saved.
 
 **Updating from v1.1.0:** the same steps. Plans still open from v1.1.0 keep their old hold-timer Cut Loss.
 
@@ -95,8 +95,8 @@ Limits: 2 to 200 layers per side, at most 400 orders per plan, prices with 2 dec
 
 | Control | What it does |
 |---|---|
-| **Paste message** tab | Where you paste the message. |
-| **Manual Input** tab | Build a plan by hand (see "Manual Input" below). |
+| **Paste message** tab | Where you paste the message. Under the box, ACTP shows the pips of each side of the plan (for example `BUY range 21.9 pips   |   SELL range 21.9 pips`) before you press Send. |
+| **Manual Input** tab | Build a plan by hand (see "Manual Input" below). The pips of each range show beside its boxes. |
 | **MultiLayer** box | Optional. Sets the lot multiplier of each layer and the number of layers for the plan you send next (see "MultiLayer" below). |
 | **Layer amount** | How many layers the next plan gets when MultiLayer is empty (2 to 200). |
 | **Lot** | Base lot of each order. A change applies immediately and is saved. It is checked against your broker's minimum, step and maximum. |
@@ -105,7 +105,7 @@ Limits: 2 to 200 layers per side, at most 400 orders per plan, prices with 2 dec
 | **Send** | Parses the message, shows a summary (including how many layers would fill at market right now), and sends it after you confirm. |
 | **Clear** | Empties the paste box. |
 | **Settings...** | Opens the settings window. Changes apply after a restart (ACTP offers one). |
-| **Reconcile (clear halt)** | After a failed operation ACTP stops (status shows HALTED). Check MT5, press this to re-read it, then Send the same message again to resume. (Think of this as a refresh button) |
+| **Reconcile (clear halt)** | After a failed operation ACTP stops (status shows HALTED). Check MT5, press this to re-read it, then Send the same message again to resume. (Think of this as a refresh button) With **Auto reconcile** ticked in Settings, ACTP does this by itself every 10 seconds while HALTED (see "Auto reconcile"). |
 | **KILL ALL** | Cancels every pending ACTP order and closes every open ACTP position, in every plan. |
 | **Close all positions** | Closes open positions only. Pending orders stay. |
 | **Close profitable only** | Closes only the positions currently in profit. Spread is counted; swap and commission are not. |
@@ -199,11 +199,19 @@ The **Manual Input** tab lets you build a plan without a WhatsApp message. Fill 
 
 **One price per side.** Instead of two ranges you can type just **one price on the SELL side and one on the BUY side** (either box) and press **add both buy and sell PO range**. The SELL price is the ceiling (sell distal) and the BUY price is the floor (buy distal). The TP of both sides is exactly in the middle, and each proximal end sits halfway between its distal end and the TP. With 0 = floor and 1 = ceiling, and the default Stop loss multiple of 3, the levels are: Stop loss -0.75, Cut loss -0.075, BUY distal 0, BUY proximal 0.25, TP 0.5, SELL proximal 0.75, SELL distal 1, Cut loss 1.075, Stop loss 1.75. Grey hints beside the boxes show the worked-out range and TP before you send.
 
+**Pips.** Next to each range, ACTP shows how wide it is in pips (1 pip = 0.10), also in the one-price-per-side mode, where it shows the pips of the worked-out range. Untick **Show pip counts** in Settings to hide them, here and under the paste box.
+
 Layers and lots come from the **Layer amount** and **MultiLayer** boxes. The tab writes a normal `PLAN` text and sends it through the same checks as a pasted message, so you get the same summary and confirm popup.
 
 <p align="center">
   <img src="docs\main-manual-screen.png" width="400" alt="Project Dashboard">
 </p>
+
+### Auto reconcile
+
+When an operation fails and ACTP cannot tell what MT5 did (a timeout, a lost connection), ACTP stops and shows **HALTED** until you press **Reconcile**. Tick **Auto reconcile** in Settings (off by default) and ACTP presses it for you: while HALTED it reads MT5 again every 10 seconds, and when MT5 answers it clears the halt and writes `AUTO RECONCILE: Reconciled. N active orders.` in the log. If MT5 still does not answer, the failure is logged once.
+
+Reconciling only re-reads MT5. It does **not** send the failed plan again. Check in MT5 whether that plan was placed and, if not, send it again. Orders that are still open keep their SL/TP either way.
 
 ### MultiLayer
 
@@ -218,7 +226,7 @@ The **MultiLayer** box under the paste box lets you choose the size of every lay
   <img src="docs/multilayer.gif" width="500" alt="Typing a MultiLayer list and seeing the lot of each layer">
 </p>
 
-> The GIF shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.1.0.
+> The GIF shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.2.0.
 
 - **Layer 1 is the first price the market reaches** (BUY: the highest entry, SELL: the lowest entry). The larger lots in the examples above are the deepest layers.
 - The list sets the layer count too. ACTP spreads that many layers evenly across the plan's area, whatever number of layers the message says.
@@ -286,6 +294,8 @@ Set these in **Settings...** (or on the main window where noted). Defaults are s
 | Auto remove | Off | On / Off | See "Auto remove". Main window. |
 | Auto remove percent | 90 | 1 to 100 | Main window. |
 | Max layers at market per side | 3 | 0 to 200 | See "Late plans". |
+| Show pip counts | On | On / Off | Pip count of each range beside the Manual Input boxes and under the paste box. |
+| Auto reconcile | Off | On / Off | See "Auto reconcile". |
 | Manual SL = x range | 3 | 0.1 to 100 | Default Stop loss distance of the Manual Input tab. |
 | Auto cut loss | On | On / Off | See "Cut Loss". |
 | Use the legacy timer | Off | On / Off | Use the hold-timer + SCL rule instead of candles. |
@@ -298,7 +308,7 @@ Set these in **Settings...** (or on the main window where noted). Defaults are s
 Your symbol must have at least 2 price decimals.
 
 <p align="center">
-  <img src="docs\settings.png" width="400" alt="Error halted, press reconcile button">
+  <img src="docs\settings.png" width="400" alt="Settings window">
 </p>
 
 > **Note:**
@@ -318,7 +328,7 @@ The lot size advertised in the original WhatsApp trading plan is ignored. ACTP u
 |---|---|
 | `Cannot start: ...` | Open MetaTrader 5, log in, turn on Algo Trading, then start ACTP again. |
 | `Cannot read your settings file` | Fix or delete `%APPDATA%\ACTP\settings.json`. |
-| `Status: HALTED` | Check MT5, press **Reconcile**, then Send the same message again to resume. To get rid of one plan, use its dark **✕** button in the Live plans table. |
+| `Status: HALTED` | Check MT5, press **Reconcile** (or tick **Auto reconcile** in Settings), then Send the same message again to resume. To get rid of one plan, use its dark **✕** button in the Live plans table. |
 | Windows blocks the app | More info → Run anyway (see Download). |
 | This account is not a HEDGING account | Use a hedging account. Ask your broker. |
 | The logo does not change | Restart ACTP. An emoji logo needs Pillow; use a PNG file instead (see `logo.py`). |

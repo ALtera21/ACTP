@@ -21,7 +21,7 @@ ACTP memasang sekumpulan order pending MT5 berlapis dari trade plan yang Anda te
   </a>
 </p>
 
-> Video ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.1.0.
+> Video ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.2.0.
 
 ## 💻 Persyaratan
 
@@ -38,7 +38,7 @@ Sebelum memasang ACTP, pastikan Anda punya:
 
 Unduh rilis ACTP terbaru dari halaman GitHub Releases resmi:
 
-**[KLIK DI SINI UNTUK MENGUNDUH ACTP – RILIS TERBARU](https://github.com/ALtera21/ACTP/releases/download/v2.1.1/dist.zip)**
+**[KLIK DI SINI UNTUK MENGUNDUH ACTP – RILIS TERBARU](https://github.com/ALtera21/ACTP/releases/download/v2.2.0/dist.zip)**
 
 1. Unduh file `.zip` yang tersedia di bagian **Assets**.
 2. Ekstrak file ZIP ke folder pilihan Anda.
@@ -52,13 +52,13 @@ Contoh:
 C:\ACTP
 ```
 
-**Verifikasi unduhan Anda (v2.1.0):** di PowerShell jalankan
+**Verifikasi unduhan Anda (v2.2.0):** di PowerShell jalankan
 ```powershell
 Get-FileHash .\dist.zip -Algorithm SHA256
 ```
-lalu bandingkan dengan: `b845b7dcb5b483abd13a72c0a14a9e976c885d8f99337f828ee497d7b18848af`
+lalu bandingkan dengan: `09450b04ee4a88e2608dce24c04cc2d52611bea77fe796aa9bc2374113b08494`
 
-**Update dari v2.0.x:** tutup ACTP, ekstrak v2.1.0 ke folder baru dan jalankan. Pengaturan dan data tersimpan di `%APPDATA%\ACTP` ikut terbawa, dan plan yang masih terbuka tetap berjalan. Pilihan yang sudah Anda simpan (misalnya Auto-TP mati) tetap dipakai; nilai bawaan yang baru hanya berlaku untuk pengaturan yang belum pernah disimpan.
+**Update dari v2.0.x atau v2.1.x:** tutup ACTP, ekstrak v2.2.0 ke folder baru dan jalankan. Pengaturan dan data tersimpan di `%APPDATA%\ACTP` ikut terbawa, dan plan yang masih terbuka tetap berjalan. Pilihan yang sudah Anda simpan (misalnya Auto-TP mati) tetap dipakai; nilai bawaan yang baru hanya berlaku untuk pengaturan yang belum pernah disimpan.
 
 **Update dari v1.1.0:** langkahnya sama. Plan yang masih terbuka dari v1.1.0 tetap memakai Cut Loss timer-tahan yang lama.
 
@@ -95,8 +95,8 @@ Batas: 2 sampai 200 layer per sisi, maksimal 400 order per plan, harga dengan 2 
 
 | Kontrol | Fungsinya |
 |---|---|
-| Tab **Tempel pesan** | Tempat menempel pesan. |
-| Tab **Input Manual** | Membuat plan secara manual (lihat "Input Manual" di bawah). |
+| Tab **Tempel pesan** | Tempat menempel pesan. Di bawah kotaknya, ACTP menampilkan pip tiap sisi plan (misalnya `BUY range 21.9 pips   |   SELL range 21.9 pips`) sebelum Anda menekan Kirim. |
+| Tab **Input Manual** | Membuat plan secara manual (lihat "Input Manual" di bawah). Pip tiap range tampil di samping kotaknya. |
 | Kotak **MultiLayer** | Opsional. Mengatur pengali lot tiap layer dan jumlah layer untuk plan yang Anda kirim berikutnya (lihat "MultiLayer" di bawah). |
 | **Jumlah layer** | Berapa layer yang didapat plan berikutnya saat MultiLayer kosong (2 sampai 200). |
 | **Lot** | Lot dasar tiap order. Perubahan langsung berlaku dan disimpan. Dicek terhadap minimum, kelipatan, dan maksimum broker Anda. |
@@ -105,7 +105,7 @@ Batas: 2 sampai 200 layer per sisi, maksimal 400 order per plan, harga dengan 2 
 | **Kirim** | Membaca pesan, menampilkan ringkasan (termasuk berapa layer yang akan terisi di harga pasar saat ini), lalu mengirimnya setelah Anda konfirmasi. |
 | **Hapus** | Mengosongkan kotak tempel. |
 | **Pengaturan...** | Membuka jendela pengaturan. Perubahan berlaku setelah restart (ACTP menawarkannya). |
-| **Rekonsiliasi (hapus henti)** | Setelah operasi gagal, ACTP berhenti (status menunjukkan HALTED / BERHENTI). Periksa MT5, tekan ini untuk membacanya ulang, lalu Kirim pesan yang sama lagi untuk melanjutkan. (Anggap ini tombol refresh) |
+| **Rekonsiliasi (hapus henti)** | Setelah operasi gagal, ACTP berhenti (status menunjukkan HALTED / BERHENTI). Periksa MT5, tekan ini untuk membacanya ulang, lalu Kirim pesan yang sama lagi untuk melanjutkan. (Anggap ini tombol refresh) Dengan **Auto reconcile** dicentang di Pengaturan, ACTP melakukannya sendiri tiap 10 detik selama HALTED (lihat "Auto reconcile"). |
 | **HENTIKAN SEMUA** (KILL ALL) | Membatalkan setiap order pending ACTP dan menutup setiap posisi terbuka ACTP, di semua plan. |
 | **Tutup semua posisi** | Hanya menutup posisi terbuka. Order pending tetap. |
 | **Tutup yang profit saja** | Hanya menutup posisi yang sedang profit. Spread dihitung; swap dan komisi tidak. |
@@ -199,11 +199,19 @@ Tab **Input Manual** memungkinkan Anda membuat plan tanpa pesan WhatsApp. Isi **
 
 **Satu harga per sisi.** Alih-alih dua range, Anda bisa mengetik **satu harga di sisi SELL dan satu harga di sisi BUY** (di kotak mana pun) lalu menekan **tambah range PO buy dan sell**. Harga SELL adalah batas atas (sell distal) dan harga BUY adalah batas bawah (buy distal). TP kedua sisi tepat di tengah, dan ujung proximal tiap sisi berada di tengah antara ujung distal-nya dan TP. Dengan 0 = batas bawah dan 1 = batas atas, serta pengali Stop loss bawaan 3, levelnya: Stop loss -0.75, Cut loss -0.075, BUY distal 0, BUY proximal 0.25, TP 0.5, SELL proximal 0.75, SELL distal 1, Cut loss 1.075, Stop loss 1.75. Petunjuk abu-abu di samping kotak menampilkan range dan TP hasil hitungan sebelum Anda mengirim.
 
+**Pip.** Di samping tiap range, ACTP menampilkan lebarnya dalam pip (1 pip = 0.10), juga pada mode satu harga per sisi, di mana yang tampil adalah pip range hasil hitungan. Hilangkan centang **Tampilkan jumlah pip** di Pengaturan untuk menyembunyikannya, di sini dan di bawah kotak tempel.
+
 Layer dan lot diambil dari kotak **Jumlah layer** dan **MultiLayer**. Tab ini menulis teks `PLAN` biasa dan mengirimnya melalui pemeriksaan yang sama dengan pesan tempel, jadi Anda mendapat ringkasan dan popup konfirmasi yang sama.
 
 <p align="center">
   <img src="docs\main-manual-screen.png" width="400" alt="Dasbor proyek">
 </p>
+
+### Auto reconcile
+
+Saat sebuah operasi gagal dan ACTP tidak bisa memastikan apa yang dilakukan MT5 (timeout, koneksi putus), ACTP berhenti dan menampilkan **HALTED** sampai Anda menekan **Rekonsiliasi**. Centang **Auto reconcile** di Pengaturan (mati secara bawaan) dan ACTP menekannya untuk Anda: selama HALTED ia membaca MT5 lagi tiap 10 detik, dan begitu MT5 menjawab, halt dihapus dan log menulis `AUTO RECONCILE: Selesai. N order aktif.`. Jika MT5 masih belum menjawab, kegagalannya dicatat sekali saja.
+
+Rekonsiliasi hanya membaca ulang MT5. Ia **tidak** mengirim ulang plan yang gagal. Periksa di MT5 apakah plan itu terpasang dan, jika belum, kirim lagi. Order yang masih terbuka tetap memegang SL/TP-nya.
 
 ### MultiLayer
 
@@ -218,7 +226,7 @@ Kotak **MultiLayer** di bawah kotak tempel memungkinkan Anda memilih ukuran seti
   <img src="docs/multilayer.gif" width="500" alt="Mengetik daftar MultiLayer dan melihat lot tiap layer">
 </p>
 
-> GIF ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.1.0.
+> GIF ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.2.0.
 
 - **Layer 1 adalah harga pertama yang dicapai pasar** (BUY: entry tertinggi, SELL: entry terendah). Lot yang lebih besar pada contoh di atas adalah layer terdalam.
 - Daftar ini juga menentukan jumlah layer. ACTP menyebar sebanyak itu layer secara merata di area plan, berapa pun jumlah layer yang tertulis di pesan.
@@ -279,6 +287,8 @@ Atur ini di **Pengaturan...** (atau di jendela utama bila disebutkan). Nilai baw
 | Lot (jendela utama) | 0.01 | 0.01 sampai 10, kelipatan 0.01 | Volume tiap layer (lot dasar yang dikalikan MultiLayer). Harus sesuai batas broker Anda. |
 | Jumlah layer (jendela utama) | 6 | 2 sampai 200 | Jumlah layer plan berikutnya saat MultiLayer kosong. |
 | Candle (jendela utama) | M1 | M1 sampai M6, M10, M12, M15, M20, M30, H1 | Timeframe candle untuk Cut Loss plan baru. |
+| Tampilkan jumlah pip | Hidup | Hidup / Mati | Jumlah pip tiap range di samping kotak Input Manual dan di bawah kotak tempel. |
+| Auto reconcile | Mati | Hidup / Mati | Lihat "Auto reconcile". |
 | Auto-TP | Hidup | Hidup / Mati | Lihat "Auto-TP". Jendela utama. |
 | Persen Auto-TP | 100 | 1 sampai 100 | Seberapa jauh harga harus masuk ke range satu sisi. Jendela utama. |
 | Auto-TP diprioritaskan | Hidup | Hidup / Mati | Auto-TP juga menggantikan TP yang diatur manual. Jendela utama. |
@@ -318,7 +328,7 @@ Ukuran lot yang tertulis di trading plan WhatsApp asli diabaikan. ACTP memakai v
 |---|---|
 | `Cannot start: ...` | Buka MetaTrader 5, login, hidupkan Algo Trading, lalu jalankan ACTP lagi. |
 | `Cannot read your settings file` | Perbaiki atau hapus `%APPDATA%\ACTP\settings.json`. |
-| `Status: HALTED` | Periksa MT5, tekan **Rekonsiliasi**, lalu Kirim pesan yang sama lagi untuk melanjutkan. Untuk menyingkirkan satu plan, pakai tombol **✕** gelapnya di tabel Plan aktif. |
+| `Status: HALTED` | Periksa MT5, tekan **Rekonsiliasi** (atau centang **Auto reconcile** di Pengaturan), lalu Kirim pesan yang sama lagi untuk melanjutkan. Untuk menyingkirkan satu plan, pakai tombol **✕** gelapnya di tabel Plan aktif. |
 | Windows memblokir aplikasi | More info → Run anyway (lihat Unduh). |
 | This account is not a HEDGING account | Pakai akun hedging. Tanyakan ke broker Anda. |
 | Logo tidak berubah | Restart ACTP. Logo emoji membutuhkan Pillow; pakai file PNG sebagai gantinya (lihat `logo.py`). |
