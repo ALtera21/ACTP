@@ -43,6 +43,7 @@ from actp.layers import (
     resolve_weights, summarize_lots,
 )
 from actp.manual import SIDES, build_plan_text, collect, default_notes
+from actp.pips import preview_text
 from actp.parser import parse_message
 from actp.timeframes import TIMEFRAME_SECONDS, TIMEFRAMES, clock_text
 
@@ -60,7 +61,7 @@ RED_TEXT = P["red_text"]
 DANGER_BG = P["danger_bg"]
 BUY_GREEN = "#2e7d32"
 SELL_RED = "#d30404"   # a lighter orange-red, so it can't be mistaken for KILL ALL (#b00020)
-VERSION = "2.1.1"
+VERSION = "2.2.0"
 
 RISK_TEXT = (
     "ACTP places REAL orders on whichever MetaTrader 5 account is logged in, "
@@ -604,6 +605,8 @@ class SettingsDialog:
         self.legacy = tk.BooleanVar(value=config.CUT_LOSS_MODE == "legacy")
         self.slm = tk.StringVar(value=format(
             config.STOP_LOSS_MULTIPLE.normalize(), "f"))
+        self.show_pips = tk.BooleanVar(value=config.SHOW_PIPS)
+        self.auto_reconcile = tk.BooleanVar(value=config.AUTO_RECONCILE)
         self.presets = dict(config.SAVED_MULTILAYERS)
         self.ask = {key: tk.BooleanVar(value=config.CONFIRM.get(key, True))
                     for key in confirm_logic.ACTIONS}
@@ -704,15 +707,24 @@ class SettingsDialog:
                  "you.",
         ).grid(row=12, column=0, columnspan=3, sticky="w", **pad)
 
+        tk.Checkbutton(
+            win, text="Show pip counts next to the ranges (Manual Input and "
+                      "a pasted message)", variable=self.show_pips,
+        ).grid(row=13, column=0, columnspan=3, sticky="w", **pad)
+        tk.Checkbutton(
+            win, text="Auto reconcile: when ACTP is HALTED, re-read MT5 by "
+                      "itself every 10 seconds", variable=self.auto_reconcile,
+        ).grid(row=14, column=0, columnspan=3, sticky="w", **pad)
+
         self.make_shortcut = tk.BooleanVar(value=True)
         if first_run:
             tk.Checkbutton(
                 win, text="Create a desktop shortcut",
                 variable=self.make_shortcut,
-            ).grid(row=13, column=0, columnspan=3, sticky="w", **pad)
+            ).grid(row=15, column=0, columnspan=3, sticky="w", **pad)
 
         row = tk.Frame(win)
-        row.grid(row=14, column=0, columnspan=3, sticky="e", **pad)
+        row.grid(row=16, column=0, columnspan=3, sticky="e", **pad)
         tk.Button(row, text="Save", width=10, command=self.save).pack(
             side="left", padx=4)
         tk.Button(row, text="Cancel", width=10, command=win.destroy).pack(
@@ -881,6 +893,8 @@ class SettingsDialog:
                 "cut_loss_mode": "legacy" if self.legacy.get() else "candle",
                 "cut_loss_timeframe": config.CUT_LOSS_TIMEFRAME,
                 "stop_loss_multiple": self.slm.get(),
+                "show_pips": self.show_pips.get(),
+                "auto_reconcile": self.auto_reconcile.get(),
                 "layer_amount": self.current_layer_amount(),
                 "saved_multilayers": self.presets,
                 "confirm": {k: v.get() for k, v in self.ask.items()},
@@ -965,6 +979,8 @@ def make_manager() -> tuple[ExecutionManager, Any, str, bool]:
 
 
 class App:
+    _auto_reconcile_at: float | None = None  # auto reconcile timer
+    _auto_fail_logged = False
     def __init__(
         self,
         root: tk.Tk,
@@ -1019,6 +1035,12 @@ class App:
             tabs_area, ("Paste message", "Manual Input"))
         self.box = scrolledtext.ScrolledText(paste_tab, height=10)
         self.box.pack(fill="both", expand=True)
+        self.pip_preview = tk.Label(
+            paste_tab, text="", anchor="w", fg=P["fg"],
+            font=("TkDefaultFont", 10, "bold"))
+        if config.SHOW_PIPS:  # pips of each side, before you press Send
+            self.pip_preview.pack(fill="x")
+            self.box.bind("<<Modified>>", self.update_pip_preview)
         self.build_manual(manual_tab)
 
         multi_row = tk.Frame(root)
@@ -1561,7 +1583,10 @@ class App:
                 tk.Entry(rng, textvariable=var, width=11).pack(side="left")
                 if tail:
                     tk.Label(rng, text=tail).pack(side="left")
-            note = tk.Label(tab, text="", **grey)
+            # the range note holds the pips: bold and coloured by side
+            note = tk.Label(tab, text="", anchor="w", justify="left",
+                            fg=GREEN_TEXT if side == "buy" else RED_TEXT,
+                            font=("TkDefaultFont", 9, "bold"))
             note.grid(row=top, column=2, sticky="w", padx=8, pady=(6, 0))
             self.mnotes[f"{side}_range"] = note
             for offset, (key, label) in enumerate(
@@ -1601,13 +1626,22 @@ class App:
             var.trace_add("write", self.update_manual_notes)
         self.update_manual_notes()
 
+    def update_pip_preview(self, _event=None) -> None:
+        if not self.box.edit_modified():
+            return
+        self.box.edit_modified(False)
+        self.pip_preview.configure(
+            text=preview_text(self.box.get("1.0", "end"), config.PIP_SIZE))
+
     def manual_values(self) -> dict[str, str]:
         return {key: var.get() for key, var in self.mfields.items()}
 
     def update_manual_notes(self, *_args) -> None:
         values = self.manual_values()
         for side in SIDES:
-            notes = default_notes(side, values, config.STOP_LOSS_MULTIPLE)
+            notes = default_notes(
+                side, values, config.STOP_LOSS_MULTIPLE,
+                config.PIP_SIZE if config.SHOW_PIPS else None)
             for key in ("range", "cl", "sl", "tp"):
                 self.mnotes[f"{side}_{key}"].configure(text=notes[key])
 
@@ -1986,6 +2020,10 @@ class App:
         """Every second: when the price reaches a TP set by hand, close the
         open positions of that plan side."""
         try:
+            self.auto_reconcile_step()
+        except Exception as exc:  # never break the TP watch
+            self.file_log.error("auto reconcile failed: %r", exc)
+        try:
             self.manager.track_price_depth()
             if self.auto_remove.get():
                 for event in self.manager.remove_spent_sides(
@@ -2316,20 +2354,45 @@ class App:
         except Exception:
             pass
 
-    def reconcile(self) -> None:
+    def reconcile(self, auto: bool = False) -> None:
+        """Re-read MT5 and clear the halt. `auto`: called by the timer, so
+        a failure is logged only once per halt."""
         try:
             self.broker.connect()  # re-attach if the terminal restarted
         except BrokerError as exc:
-            self.log(f"Reconnect failed: {exc}")
+            if not auto or not self._auto_fail_logged:
+                self.log(f"Reconnect failed: {exc}")
+                self._auto_fail_logged = auto
         try:
             result = self.manager.reconcile()
         except ExecutionHalted as exc:
-            self.log(str(exc))
+            if not auto or not self._auto_fail_logged:
+                self.log(str(exc))
+                self._auto_fail_logged = auto
         else:
+            self._auto_fail_logged = False
+            prefix = "AUTO RECONCILE: " if auto else ""
             self.log(
-                f"Reconciled. {len(result.active_orders)} active orders."
+                f"{prefix}Reconciled. {len(result.active_orders)} active "
+                "orders."
+                + (" Check that the plan that failed was placed; send it "
+                   "again if not." if auto else "")
             )
         self.refresh_status()
+
+    def auto_reconcile_step(self) -> None:
+        """Every second: while HALTED and the setting is on, try to
+        reconcile every 10 seconds."""
+        if not config.AUTO_RECONCILE or not self.manager.halted:
+            self._auto_reconcile_at = None
+            self._auto_fail_logged = False
+            return
+        now = time.monotonic()
+        if self._auto_reconcile_at is None:  # first second of the halt
+            self._auto_reconcile_at = now
+        if now - self._auto_reconcile_at >= 10:
+            self._auto_reconcile_at = now
+            self.reconcile(auto=True)
 
     def kill(self) -> None:
         if not confirm_action(

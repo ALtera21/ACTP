@@ -30,6 +30,8 @@ DEFAULTS: dict[str, Any] = {
     "layer_amount": 6,
     # Manual Input: an empty Stop Loss box = this many times the range.
     "stop_loss_multiple": "3",
+    "show_pips": True,
+    "auto_reconcile": False,
     # Saved MultiLayer: {"4": "1,1,1,2"}. Used when the MultiLayer box is
     # empty and the Layer amount is that number.
     "saved_multilayers": {},
@@ -128,6 +130,9 @@ def validate(raw: Any) -> dict[str, Any]:
     out["layer_amount"] = _int(out["layer_amount"], "Layer amount", 2, 200)
     out["saved_multilayers"] = _presets(out["saved_multilayers"])
     out["confirm"] = _confirm_validate(out["confirm"])
+    for key in ("show_pips", "auto_reconcile"):
+        if not isinstance(out[key], bool):
+            raise ValueError(f"{key} must be true or false.")
     if not isinstance(out["auto_tp"], bool):
         raise ValueError("Auto-TP must be true or false.")
     percent = _dec(out["auto_tp_percent"], "Auto-TP percent")

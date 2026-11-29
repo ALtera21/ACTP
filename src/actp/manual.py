@@ -217,7 +217,8 @@ def build_plan_text(sides: list[ManualSide], layers: int) -> str:
 
 
 def default_notes(
-    side: str, fields: dict[str, str], sl_multiple: Decimal
+    side: str, fields: dict[str, str], sl_multiple: Decimal,
+    pip_size: Decimal | None = None,
 ) -> dict[str, str]:
     """Grey hints under the empty boxes: what ACTP will use."""
     notes = {"range": "", "cl": "", "sl": "", "tp": ""}
@@ -236,6 +237,10 @@ def default_notes(
         notes["range"] = (
             f"distal {'floor' if side == 'buy' else 'ceiling'}: the range "
             f"will be {_money(rng[0])} - {_money(rng[1])}")
+    if pip_size is not None and rng is not None:  # the width, in pips
+        pips = f"{(abs(rng[1] - rng[0]) / pip_size).quantize(Decimal('0.1'))} pips"
+        notes["range"] = (f"{notes['range']} ({pips})" if notes["range"]
+                          else pips)
     direction = "below" if side == "buy" else "above"
     if not fields[f"{side}_cl"].strip():
         notes["cl"] = f"empty = 30% of the range {direction} it" + (
