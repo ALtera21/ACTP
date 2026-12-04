@@ -21,7 +21,7 @@ ACTP places a layered set of MT5 pending orders from a trade plan you paste in (
   </a>
 </p>
 
-> The video shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.3.0.
+> The video shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.3.1.
 
 ## 💻 Requirements
 
@@ -38,7 +38,7 @@ Before installing ACTP, make sure you have:
 
 Download the latest ACTP release from the official GitHub Releases page:
 
-**[CLICK HERE TO DOWNLOAD ACTP – LATEST RELEASE](https://github.com/ALtera21/ACTP/releases/download/v2.3.0/dist.zip)**
+**[CLICK HERE TO DOWNLOAD ACTP – LATEST RELEASE](https://github.com/ALtera21/ACTP/releases/download/v2.3.1/dist.zip)**
 
 1. Download the provided `.zip` file under **Assets**.
 2. Extract the ZIP file to your preferred directory.
@@ -52,13 +52,13 @@ Example:
 C:\ACTP
 ```
 
-**Verify your download (v2.3.0):** in PowerShell run
+**Verify your download (v2.3.1):** in PowerShell run
 ```powershell
 Get-FileHash .\dist.zip -Algorithm SHA256
 ```
-and compare with: `a93eef2d596b39f3e2923d4885e188872d587b836f38aaddfbe0542d908e90e8`
+and compare with: `300c76990a9fa450b5bb1ffd2a896eae161fcb0f7aea16642553ce6ac51fbb3e`
 
-**Updating from v2.0.x, v2.1.x or v2.2.0:** close ACTP, extract v2.3.0 into a new folder and run it. Your settings and saved state in `%APPDATA%\ACTP` carry over, and plans that are still open keep running. A choice you already saved (for example Auto-TP off) is kept; the new defaults only apply to settings that were never saved.
+**Updating from v2.0.x, v2.1.x, v2.2.0 or v2.3.0:** close ACTP, extract v2.3.1 into a new folder and run it. Your settings and saved state in `%APPDATA%\ACTP` carry over, and plans that are still open keep running. A choice you already saved (for example Auto-TP off) is kept; the new defaults only apply to settings that were never saved.
 
 **Updating from v1.1.0:** the same steps. Plans still open from v1.1.0 keep their old hold-timer Cut Loss.
 
@@ -197,7 +197,7 @@ The **Manual Input** tab lets you build a plan without a WhatsApp message. Fill 
 | Stop loss | **Manual SL = x range** (Settings, default 3) times the range width beyond the far end |
 | Take profit | One range width past the top layer |
 
-**One price per side.** Instead of two ranges you can type just **one price on the SELL side and one on the BUY side** (either box) and press **add both buy and sell PO range**. The SELL price is the ceiling (sell distal) and the BUY price is the floor (buy distal). The TP of both sides is exactly in the middle, and each proximal end sits halfway between its distal end and the TP. With 0 = floor and 1 = ceiling, and the default Stop loss multiple of 3, the levels are: Stop loss -0.75, Cut loss -0.075, BUY distal 0, BUY proximal 0.25, TP 0.5, SELL proximal 0.75, SELL distal 1, Cut loss 1.075, Stop loss 1.75. Grey hints beside the boxes show the worked-out range and TP before you send.
+**One price per side.** Instead of two ranges you can type just **one price on the SELL side and one on the BUY side** (either box) and press any of **add buy PO range**, **add sell PO range** or **add both buy and sell PO range**. The buy and sell buttons then send just their own side, with the same worked-out range and TP. The SELL price is the ceiling (sell distal) and the BUY price is the floor (buy distal). The TP of both sides is exactly in the middle, and each proximal end sits halfway between its distal end and the TP. With 0 = floor and 1 = ceiling, and the default Stop loss multiple of 3, the levels are: Stop loss -0.75, Cut loss -0.075, BUY distal 0, BUY proximal 0.25, TP 0.5, SELL proximal 0.75, SELL distal 1, Cut loss 1.075, Stop loss 1.75. Grey hints beside the boxes show the worked-out range and TP before you send.
 
 **Pips.** Next to each range, ACTP shows how wide it is in pips (1 pip = 0.10), also in the one-price-per-side mode, where it shows the pips of the worked-out range.
 
@@ -230,7 +230,7 @@ The **MultiLayer** box under the paste box lets you choose the size of every lay
   <img src="docs/multilayer.gif" width="500" alt="Typing a MultiLayer list and seeing the lot of each layer">
 </p>
 
-> The GIF shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.3.0.
+> The GIF shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.3.1.
 
 - **Layer 1 is the first price the market reaches** (BUY: the highest entry, SELL: the lowest entry). The larger lots in the examples above are the deepest layers.
 - The list sets the layer count too. ACTP spreads that many layers evenly across the plan's area, whatever number of layers the message says.

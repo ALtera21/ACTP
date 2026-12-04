@@ -21,7 +21,7 @@ ACTP memasang sekumpulan order pending MT5 berlapis dari trade plan yang Anda te
   </a>
 </p>
 
-> Video ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.3.0.
+> Video ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.3.1.
 
 ## 💻 Persyaratan
 
@@ -38,7 +38,7 @@ Sebelum memasang ACTP, pastikan Anda punya:
 
 Unduh rilis ACTP terbaru dari halaman GitHub Releases resmi:
 
-**[KLIK DI SINI UNTUK MENGUNDUH ACTP – RILIS TERBARU](https://github.com/ALtera21/ACTP/releases/download/v2.3.0/dist.zip)**
+**[KLIK DI SINI UNTUK MENGUNDUH ACTP – RILIS TERBARU](https://github.com/ALtera21/ACTP/releases/download/v2.3.1/dist.zip)**
 
 1. Unduh file `.zip` yang tersedia di bagian **Assets**.
 2. Ekstrak file ZIP ke folder pilihan Anda.
@@ -52,13 +52,13 @@ Contoh:
 C:\ACTP
 ```
 
-**Verifikasi unduhan Anda (v2.3.0):** di PowerShell jalankan
+**Verifikasi unduhan Anda (v2.3.1):** di PowerShell jalankan
 ```powershell
 Get-FileHash .\dist.zip -Algorithm SHA256
 ```
-lalu bandingkan dengan: `a93eef2d596b39f3e2923d4885e188872d587b836f38aaddfbe0542d908e90e8`
+lalu bandingkan dengan: `300c76990a9fa450b5bb1ffd2a896eae161fcb0f7aea16642553ce6ac51fbb3e`
 
-**Update dari v2.0.x, v2.1.x atau v2.2.0:** tutup ACTP, ekstrak v2.3.0 ke folder baru dan jalankan. Pengaturan dan data tersimpan di `%APPDATA%\ACTP` ikut terbawa, dan plan yang masih terbuka tetap berjalan. Pilihan yang sudah Anda simpan (misalnya Auto-TP mati) tetap dipakai; nilai bawaan yang baru hanya berlaku untuk pengaturan yang belum pernah disimpan.
+**Update dari v2.0.x, v2.1.x, v2.2.0 atau v2.3.0:** tutup ACTP, ekstrak v2.3.1 ke folder baru dan jalankan. Pengaturan dan data tersimpan di `%APPDATA%\ACTP` ikut terbawa, dan plan yang masih terbuka tetap berjalan. Pilihan yang sudah Anda simpan (misalnya Auto-TP mati) tetap dipakai; nilai bawaan yang baru hanya berlaku untuk pengaturan yang belum pernah disimpan.
 
 **Update dari v1.1.0:** langkahnya sama. Plan yang masih terbuka dari v1.1.0 tetap memakai Cut Loss timer-tahan yang lama.
 
@@ -197,7 +197,7 @@ Tab **Input Manual** memungkinkan Anda membuat plan tanpa pesan WhatsApp. Isi **
 | Stop loss | **SL Manual = x range** (Pengaturan, bawaan 3) kali lebar range, di luar ujung jauh |
 | Take profit | Satu lebar range melewati layer teratas |
 
-**Satu harga per sisi.** Alih-alih dua range, Anda bisa mengetik **satu harga di sisi SELL dan satu harga di sisi BUY** (di kotak mana pun) lalu menekan **tambah range PO buy dan sell**. Harga SELL adalah batas atas (sell distal) dan harga BUY adalah batas bawah (buy distal). TP kedua sisi tepat di tengah, dan ujung proximal tiap sisi berada di tengah antara ujung distal-nya dan TP. Dengan 0 = batas bawah dan 1 = batas atas, serta pengali Stop loss bawaan 3, levelnya: Stop loss -0.75, Cut loss -0.075, BUY distal 0, BUY proximal 0.25, TP 0.5, SELL proximal 0.75, SELL distal 1, Cut loss 1.075, Stop loss 1.75. Petunjuk abu-abu di samping kotak menampilkan range dan TP hasil hitungan sebelum Anda mengirim.
+**Satu harga per sisi.** Alih-alih dua range, Anda bisa mengetik **satu harga di sisi SELL dan satu harga di sisi BUY** (di kotak mana pun) lalu menekan salah satu dari **tambah range PO buy**, **tambah range PO sell**, atau **tambah range PO buy dan sell**. Tombol buy dan sell hanya mengirim sisinya sendiri, dengan range dan TP hasil hitungan yang sama. Harga SELL adalah batas atas (sell distal) dan harga BUY adalah batas bawah (buy distal). TP kedua sisi tepat di tengah, dan ujung proximal tiap sisi berada di tengah antara ujung distal-nya dan TP. Dengan 0 = batas bawah dan 1 = batas atas, serta pengali Stop loss bawaan 3, levelnya: Stop loss -0.75, Cut loss -0.075, BUY distal 0, BUY proximal 0.25, TP 0.5, SELL proximal 0.75, SELL distal 1, Cut loss 1.075, Stop loss 1.75. Petunjuk abu-abu di samping kotak menampilkan range dan TP hasil hitungan sebelum Anda mengirim.
 
 **Pip.** Di samping tiap range, ACTP menampilkan lebarnya dalam pip (1 pip = 0.10), juga pada mode satu harga per sisi, di mana yang tampil adalah pip range hasil hitungan.
 
@@ -230,7 +230,7 @@ Kotak **MultiLayer** di bawah kotak tempel memungkinkan Anda memilih ukuran seti
   <img src="docs/multilayer.gif" width="500" alt="Mengetik daftar MultiLayer dan melihat lot tiap layer">
 </p>
 
-> GIF ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.3.0.
+> GIF ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.3.1.
 
 - **Layer 1 adalah harga pertama yang dicapai pasar** (BUY: entry tertinggi, SELL: entry terendah). Lot yang lebih besar pada contoh di atas adalah layer terdalam.
 - Daftar ini juga menentukan jumlah layer. ACTP menyebar sebanyak itu layer secara merata di area plan, berapa pun jumlah layer yang tertulis di pesan.
