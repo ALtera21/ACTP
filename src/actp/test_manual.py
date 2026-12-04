@@ -185,9 +185,19 @@ def test_one_price_on_one_side_only_is_still_an_error():
                                buy_b="3770"), D(3))
 
 
-def test_the_single_buttons_still_need_both_prices():
+def test_the_single_buttons_also_work_out_the_range_from_one_price_each():
+    both = collect("both", distal_fields(), D(3))
+    (buy,) = collect("buy", distal_fields(), D(3))
+    (sell,) = collect("sell", distal_fields(), D(3))
+    assert buy == both[0] and sell == both[1]
+    assert buy.tp == sell.tp == D("3821.45")
+
+
+def test_a_single_button_with_one_price_on_its_own_side_only_is_an_error():
     with pytest.raises(ValueError, match="needs both prices"):
-        collect("buy", distal_fields(), D(3))
+        collect("sell", fields(sell_a="3876.45"), D(3))
+    with pytest.raises(ValueError, match="needs both prices"):
+        collect("buy", fields(buy_a="3766.45"), D(3))
 
 
 def test_notes_show_the_worked_out_range_and_tp():

@@ -12,7 +12,8 @@ low..high and width = high - low:
                                                 -> low - multiple x width
 - Take Profit: 1:1, one width ABOVE the range   -> high + width
 
-One price on each side (the "both" button): the typed prices are the two
+One price on each side (any of the three buttons; Buy / Sell then send
+just their own side): the typed prices are the two
 DISTAL ends of the plan, the SELL price the ceiling and the BUY price the
 floor. With span = ceiling - floor, the plan is laid out as fibonacci-style
 levels (0 = floor, 1 = ceiling):
@@ -175,7 +176,9 @@ def collect(
     (range), '<side>_cl', '<side>_sl', '<side>_tp'. With 'both', a side whose
     range is blank is simply left out."""
     wanted = SIDES if which == "both" else (which,)
-    layout = auto_layout(fields) if which == "both" else None
+    # One price in each side's boxes: ACTP works out both ranges, whichever
+    # button is pressed (a single button then sends just its own side).
+    layout = auto_layout(fields)
     out: list[ManualSide] = []
     for side in wanted:
         built = build_side(
