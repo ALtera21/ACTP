@@ -21,7 +21,7 @@ ACTP memasang sekumpulan order pending MT5 berlapis dari trade plan yang Anda te
   </a>
 </p>
 
-> Video ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.3.1.
+> Video ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.4.0.
 
 ## 💻 Persyaratan
 
@@ -38,7 +38,7 @@ Sebelum memasang ACTP, pastikan Anda punya:
 
 Unduh rilis ACTP terbaru dari halaman GitHub Releases resmi:
 
-**[KLIK DI SINI UNTUK MENGUNDUH ACTP – RILIS TERBARU](https://github.com/ALtera21/ACTP/releases/download/v2.3.1/dist.zip)**
+**[KLIK DI SINI UNTUK MENGUNDUH ACTP – RILIS TERBARU](https://github.com/ALtera21/ACTP/releases/download/v2.4.0/dist.zip)**
 
 1. Unduh file `.zip` yang tersedia di bagian **Assets**.
 2. Ekstrak file ZIP ke folder pilihan Anda.
@@ -52,13 +52,13 @@ Contoh:
 C:\ACTP
 ```
 
-**Verifikasi unduhan Anda (v2.3.1):** di PowerShell jalankan
+**Verifikasi unduhan Anda (v2.4.0):** di PowerShell jalankan
 ```powershell
 Get-FileHash .\dist.zip -Algorithm SHA256
 ```
-lalu bandingkan dengan: `300c76990a9fa450b5bb1ffd2a896eae161fcb0f7aea16642553ce6ac51fbb3e`
+lalu bandingkan dengan: `6b9ccf33d6fa7ea744b985ea10677190c4a88ceb72b4d3f059290b0a796db611`
 
-**Update dari v2.0.x, v2.1.x, v2.2.0 atau v2.3.0:** tutup ACTP, ekstrak v2.3.1 ke folder baru dan jalankan. Pengaturan dan data tersimpan di `%APPDATA%\ACTP` ikut terbawa, dan plan yang masih terbuka tetap berjalan. Pilihan yang sudah Anda simpan (misalnya Auto-TP mati) tetap dipakai; nilai bawaan yang baru hanya berlaku untuk pengaturan yang belum pernah disimpan.
+**Update dari v2.0.x, v2.1.x, v2.2.0, v2.3.0 atau v2.3.1:** tutup ACTP, ekstrak v2.4.0 ke folder baru dan jalankan. Pengaturan dan data tersimpan di `%APPDATA%\ACTP` ikut terbawa, dan plan yang masih terbuka tetap berjalan. Pilihan yang sudah Anda simpan (misalnya Auto-TP mati) tetap dipakai; nilai bawaan yang baru hanya berlaku untuk pengaturan yang belum pernah disimpan.
 
 **Update dari v1.1.0:** langkahnya sama. Plan yang masih terbuka dari v1.1.0 tetap memakai Cut Loss timer-tahan yang lama.
 
@@ -193,7 +193,7 @@ Tab **Input Manual** memungkinkan Anda membuat plan tanpa pesan WhatsApp. Isi **
 
 | Harga | Nilai bawaan |
 |---|---|
-| Cut loss | 30% dari lebar range, di luar ujung jauh range |
+| Cut loss | **Cut loss manual = % of range** (Pengaturan, bawaan 30%) dari lebar range, di luar ujung jauh range. Cut loss yang Anda ketik di satu sisi menentukan persentase untuk sisi lain yang kosong |
 | Stop loss | **SL Manual = x range** (Pengaturan, bawaan 3) kali lebar range, di luar ujung jauh |
 | Take profit | Satu lebar range melewati layer teratas |
 
@@ -230,7 +230,7 @@ Kotak **MultiLayer** di bawah kotak tempel memungkinkan Anda memilih ukuran seti
   <img src="docs/multilayer.gif" width="500" alt="Mengetik daftar MultiLayer dan melihat lot tiap layer">
 </p>
 
-> GIF ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.3.1.
+> GIF ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.4.0.
 
 - **Layer 1 adalah harga pertama yang dicapai pasar** (BUY: entry tertinggi, SELL: entry terendah). Lot yang lebih besar pada contoh di atas adalah layer terdalam.
 - Daftar ini juga menentukan jumlah layer. ACTP menyebar sebanyak itu layer secara merata di area plan, berapa pun jumlah layer yang tertulis di pesan.

@@ -21,7 +21,7 @@ ACTP places a layered set of MT5 pending orders from a trade plan you paste in (
   </a>
 </p>
 
-> The video shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.3.1.
+> The video shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.4.0.
 
 ## 💻 Requirements
 
@@ -38,7 +38,7 @@ Before installing ACTP, make sure you have:
 
 Download the latest ACTP release from the official GitHub Releases page:
 
-**[CLICK HERE TO DOWNLOAD ACTP – LATEST RELEASE](https://github.com/ALtera21/ACTP/releases/download/v2.3.1/dist.zip)**
+**[CLICK HERE TO DOWNLOAD ACTP – LATEST RELEASE](https://github.com/ALtera21/ACTP/releases/download/v2.4.0/dist.zip)**
 
 1. Download the provided `.zip` file under **Assets**.
 2. Extract the ZIP file to your preferred directory.
@@ -52,13 +52,13 @@ Example:
 C:\ACTP
 ```
 
-**Verify your download (v2.3.1):** in PowerShell run
+**Verify your download (v2.4.0):** in PowerShell run
 ```powershell
 Get-FileHash .\dist.zip -Algorithm SHA256
 ```
-and compare with: `300c76990a9fa450b5bb1ffd2a896eae161fcb0f7aea16642553ce6ac51fbb3e`
+and compare with: `6b9ccf33d6fa7ea744b985ea10677190c4a88ceb72b4d3f059290b0a796db611`
 
-**Updating from v2.0.x, v2.1.x, v2.2.0 or v2.3.0:** close ACTP, extract v2.3.1 into a new folder and run it. Your settings and saved state in `%APPDATA%\ACTP` carry over, and plans that are still open keep running. A choice you already saved (for example Auto-TP off) is kept; the new defaults only apply to settings that were never saved.
+**Updating from v2.0.x, v2.1.x, v2.2.0, v2.3.0 or v2.3.1:** close ACTP, extract v2.4.0 into a new folder and run it. Your settings and saved state in `%APPDATA%\ACTP` carry over, and plans that are still open keep running. A choice you already saved (for example Auto-TP off) is kept; the new defaults only apply to settings that were never saved.
 
 **Updating from v1.1.0:** the same steps. Plans still open from v1.1.0 keep their old hold-timer Cut Loss.
 
@@ -193,7 +193,7 @@ The **Manual Input** tab lets you build a plan without a WhatsApp message. Fill 
 
 | Price | Default |
 |---|---|
-| Cut loss | 30% of the range width beyond the far end of the range |
+| Cut loss | **Manual cut loss = % of range** (Settings, default 30%) of the range width beyond the far end of the range. A cut loss you type on one side sets the percentage for the other side if that one is empty |
 | Stop loss | **Manual SL = x range** (Settings, default 3) times the range width beyond the far end |
 | Take profit | One range width past the top layer |
 
@@ -230,7 +230,7 @@ The **MultiLayer** box under the paste box lets you choose the size of every lay
   <img src="docs/multilayer.gif" width="500" alt="Typing a MultiLayer list and seeing the lot of each layer">
 </p>
 
-> The GIF shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.3.1.
+> The GIF shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.4.0.
 
 - **Layer 1 is the first price the market reaches** (BUY: the highest entry, SELL: the lowest entry). The larger lots in the examples above are the deepest layers.
 - The list sets the layer count too. ACTP spreads that many layers evenly across the plan's area, whatever number of layers the message says.
