@@ -41,6 +41,7 @@ MAX_MARKET_LAYERS_PER_SIDE = _v["max_market_layers"]
 CUT_LOSS_MODE = _v["cut_loss_mode"]
 CUT_LOSS_TIMEFRAME = _v["cut_loss_timeframe"]
 STOP_LOSS_MULTIPLE = Decimal(_v["stop_loss_multiple"])
+CUT_LOSS_FRACTION = Decimal(_v["cut_loss_percent"]) / 100  # 30 -> 0.3
 AUTO_RECONCILE = _v["auto_reconcile"]
 LAYER_AMOUNT = _v["layer_amount"]
 SAVED_MULTILAYERS: dict[str, str] = dict(_v["saved_multilayers"])

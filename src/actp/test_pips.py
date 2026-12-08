@@ -17,8 +17,9 @@ def test_a_range_is_counted_in_pips_of_0_10():
 def test_a_pasted_plan_gives_the_pips_of_each_side():
     pips = plan_pips(SAMPLE_PLAN, PIP)
     assert pips == {"BUY": D("21.9"), "SELL": D("21.9")}
-    assert preview_text(SAMPLE_PLAN, PIP) == (
-        "BUY range 21.9 pips   |   SELL range 21.9 pips")
+    text = preview_text(SAMPLE_PLAN, PIP)
+    assert text.startswith("BUY range 21.9 pips, cut loss ")
+    assert "|   SELL range 21.9 pips, cut loss " in text
 
 
 def test_one_side_only_and_not_a_plan():
@@ -51,3 +52,14 @@ def test_one_price_per_side_shows_the_worked_out_range_and_its_pips():
     notes = default_notes("buy", fields(buy_a="4100", sell_a="4140"),
                           D("3"), PIP)
     assert "100.0 pips" in notes["range"]
+
+
+def test_the_pasted_plan_shows_the_cut_loss_percent_beside_the_pips():
+    from actp.pips import plan_cut_percents
+    percents = plan_cut_percents(SAMPLE_PLAN)
+    assert set(percents) == {"BUY", "SELL"}
+    assert all(v > 0 for v in percents.values())
+    assert plan_cut_percents("hello") == {}
+    from actp.manual import percent_text
+    assert f"cut loss {percent_text(percents['BUY'])}" in preview_text(
+        SAMPLE_PLAN, PIP)

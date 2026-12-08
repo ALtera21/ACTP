@@ -7,7 +7,10 @@ text a WhatsApp plan has, and that text goes through the normal pipeline
 
 Defaults for empty fields (BUY shown; SELL is mirrored). With range
 low..high and width = high - low:
-- Cut Loss: 30% of the width BELOW the range    -> low - 0.3 x width
+- Cut Loss: <Settings default, 30%> of the width BELOW the range
+                                                -> low - 0.3 x width
+  (a cut loss typed on one side sets the percentage for the other side's
+  empty box too; with both typed, each keeps its own)
 - Stop Loss: <multiple from Settings> x width below the range
                                                 -> low - multiple x width
 - Take Profit: 1:1, one width ABOVE the range   -> high + width
@@ -109,9 +112,92 @@ def auto_layout(fields: dict[str, str]) -> dict[str, object] | None:
     return distal_layout(buy, sell)
 
 
-def default_cut_loss(side: str, low: Decimal, high: Decimal) -> Decimal:
-    offset = (high - low) * CUT_LOSS_FRACTION
+def default_cut_loss(
+    side: str, low: Decimal, high: Decimal,
+    fraction: Decimal = CUT_LOSS_FRACTION,
+) -> Decimal:
+    offset = (high - low) * fraction
     return _q(low - offset) if side == "buy" else _q(high + offset)
+
+
+def cut_loss_percent(
+    side: str, low: Decimal, high: Decimal, cut_loss: Decimal
+) -> Decimal:
+    """How far beyond the range the cut loss sits, as a percent of the
+    range width (BUY: below the low end, SELL: above the high end)."""
+    width = high - low
+    if width <= 0:
+        raise ValueError("The range has no width.")
+    gap = (low - cut_loss) if side == "buy" else (cut_loss - high)
+    return gap / width * 100
+
+
+def percent_text(value: Decimal) -> str:
+    """30 -> '30%', 45.55 -> '45.6%' (one decimal at most)."""
+    text = format(value.quantize(Decimal("0.1"), ROUND_HALF_UP), "f")
+    if text.endswith(".0"):
+        text = text[:-2]
+    return f"{text}%"
+
+
+def _typed_percent(
+    side: str, fields: dict[str, str], rng: tuple[Decimal, Decimal] | None
+) -> Decimal | None:
+    """The percent of a cut loss typed on this side, or None (blank, not a
+    number, no range yet, or not beyond the range)."""
+    if rng is None:
+        return None
+    try:
+        cl = parse_price(fields[f"{side}_cl"], f"{side} cut loss")
+        if cl is None:
+            return None
+        pct = cut_loss_percent(side, rng[0], rng[1], cl)
+    except ValueError:
+        return None
+    return pct if pct > 0 else None
+
+
+def side_ranges(
+    fields: dict[str, str]
+) -> dict[str, tuple[Decimal, Decimal] | None]:
+    """The range of each side as the boxes (or the one-price layout) give it;
+    None where it is blank or unusable."""
+    try:
+        layout = auto_layout(fields)
+    except ValueError:
+        layout = None
+    out: dict[str, tuple[Decimal, Decimal] | None] = {}
+    for side in SIDES:
+        if layout is not None:
+            out[side] = layout[side]
+            continue
+        try:
+            out[side] = parse_range(
+                fields[f"{side}_a"], fields[f"{side}_b"], side)
+        except ValueError:
+            out[side] = None
+    return out
+
+
+def cut_loss_fractions(
+    fields: dict[str, str], default: Decimal = CUT_LOSS_FRACTION
+) -> dict[str, tuple[Decimal, str]]:
+    """{side: (fraction, where)} used for an EMPTY cut loss box. A cut loss
+    typed in either box has priority over the Settings default: the other
+    side's empty box then takes the same percentage. where is 'typed' (the
+    side's own box), 'other' (copied from the other side) or 'default'."""
+    ranges = side_ranges(fields)
+    typed = {s: _typed_percent(s, fields, ranges[s]) for s in SIDES}
+    out: dict[str, tuple[Decimal, str]] = {}
+    for side in SIDES:
+        other = "sell" if side == "buy" else "buy"
+        if typed[side] is not None:
+            out[side] = (typed[side] / 100, "typed")
+        elif typed[other] is not None:
+            out[side] = (typed[other] / 100, "other")
+        else:
+            out[side] = (default, "default")
+    return out
 
 
 def default_stop_loss(
@@ -146,6 +232,7 @@ def build_side(
     sl_multiple: Decimal,
     given_range: tuple[Decimal, Decimal] | None = None,
     default_tp: Decimal | None = None,
+    cut_fraction: Decimal = CUT_LOSS_FRACTION,
 ) -> ManualSide | None:
     """None when the range is blank (the side is not part of the plan).
     `given_range` replaces the two range boxes and `default_tp` the 1:1
@@ -160,7 +247,8 @@ def build_side(
     profit = parse_price(tp, f"{name} take profit")
     return ManualSide(
         side=side, low=low, high=high,
-        cut_loss=cl if cl is not None else default_cut_loss(side, low, high),
+        cut_loss=(cl if cl is not None
+                  else default_cut_loss(side, low, high, cut_fraction)),
         sl=stop if stop is not None
         else default_stop_loss(side, low, high, sl_multiple),
         tp=profit if profit is not None
@@ -170,7 +258,8 @@ def build_side(
 
 
 def collect(
-    which: str, fields: dict[str, str], sl_multiple: Decimal
+    which: str, fields: dict[str, str], sl_multiple: Decimal,
+    cut_fraction: Decimal = CUT_LOSS_FRACTION,
 ) -> list[ManualSide]:
     """which: 'buy', 'sell' or 'both'. fields keys: '<side>_a', '<side>_b'
     (range), '<side>_cl', '<side>_sl', '<side>_tp'. With 'both', a side whose
@@ -179,6 +268,7 @@ def collect(
     # One price in each side's boxes: ACTP works out both ranges, whichever
     # button is pressed (a single button then sends just its own side).
     layout = auto_layout(fields)
+    fractions = cut_loss_fractions(fields, cut_fraction)
     out: list[ManualSide] = []
     for side in wanted:
         built = build_side(
@@ -187,6 +277,7 @@ def collect(
             sl_multiple,
             given_range=None if layout is None else layout[side],
             default_tp=None if layout is None else layout["tp"],
+            cut_fraction=fractions[side][0],
         )
         if built is None:
             if which != "both":
@@ -222,6 +313,7 @@ def build_plan_text(sides: list[ManualSide], layers: int) -> str:
 def default_notes(
     side: str, fields: dict[str, str], sl_multiple: Decimal,
     pip_size: Decimal | None = None,
+    cut_fraction: Decimal = CUT_LOSS_FRACTION,
 ) -> dict[str, str]:
     """Grey hints under the empty boxes: what ACTP will use."""
     notes = {"range": "", "cl": "", "sl": "", "tp": ""}
@@ -246,8 +338,20 @@ def default_notes(
                           else pips)
     direction = "below" if side == "buy" else "above"
     if not fields[f"{side}_cl"].strip():
-        notes["cl"] = f"empty = 30% of the range {direction} it" + (
-            f": {_money(default_cut_loss(side, *rng))}" if rng else "")
+        fraction, where = cut_loss_fractions(fields, cut_fraction)[side]
+        pct = percent_text(fraction * 100)
+        if where == "other":
+            other = "SELL" if side == "buy" else "BUY"
+            head = f"empty = {pct} (same as {other}) of the range {direction} it"
+        else:
+            head = f"empty = {pct} of the range {direction} it"
+        notes["cl"] = head + (
+            f": {_money(default_cut_loss(side, *rng, fraction))}"
+            if rng else "")
+    else:  # a typed cut loss: how far beyond the range it is
+        typed = _typed_percent(side, fields, rng)
+        if typed is not None:
+            notes["cl"] = f"cut loss = {percent_text(typed)} of the range"
     if not fields[f"{side}_sl"].strip():
         notes["sl"] = (
             f"empty = {format(sl_multiple.normalize(), 'f')} x the range "

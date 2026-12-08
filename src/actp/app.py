@@ -61,7 +61,7 @@ RED_TEXT = P["red_text"]
 DANGER_BG = P["danger_bg"]
 BUY_GREEN = "#2e7d32"
 SELL_RED = "#d30404"   # a lighter orange-red, so it can't be mistaken for KILL ALL (#b00020)
-VERSION = "2.3.1"
+VERSION = "2.4.0"
 
 RISK_TEXT = (
     "ACTP places REAL orders on whichever MetaTrader 5 account is logged in, "
@@ -605,6 +605,8 @@ class SettingsDialog:
         self.legacy = tk.BooleanVar(value=config.CUT_LOSS_MODE == "legacy")
         self.slm = tk.StringVar(value=format(
             config.STOP_LOSS_MULTIPLE.normalize(), "f"))
+        self.clp = tk.StringVar(value=format(
+            (config.CUT_LOSS_FRACTION * 100).normalize(), "f"))
         self.auto_reconcile = tk.BooleanVar(value=config.AUTO_RECONCILE)
         self.presets = dict(config.SAVED_MULTILAYERS)
         self.ask = {key: tk.BooleanVar(value=config.CONFIRM.get(key, True))
@@ -630,7 +632,10 @@ class SettingsDialog:
         sl_box.grid(row=2, column=2, **pad)
         tk.Label(sl_box, text="Manual SL = ").pack(side="left")
         tk.Entry(sl_box, textvariable=self.slm, width=5).pack(side="left")
-        tk.Label(sl_box, text=" x range").pack(side="left")
+        tk.Label(sl_box, text=" x range    Manual cut loss = ").pack(
+            side="left")
+        tk.Entry(sl_box, textvariable=self.clp, width=5).pack(side="left")
+        tk.Label(sl_box, text=" % of range").pack(side="left")
 
         tk.Label(win, text="Max layers bought/sold at market per side").grid(
             row=2, column=0, sticky="w", **pad)
@@ -888,6 +893,7 @@ class SettingsDialog:
                 "cut_loss_mode": "legacy" if self.legacy.get() else "candle",
                 "cut_loss_timeframe": config.CUT_LOSS_TIMEFRAME,
                 "stop_loss_multiple": self.slm.get(),
+                "cut_loss_percent": self.clp.get(),
                 "auto_reconcile": self.auto_reconcile.get(),
                 "layer_amount": self.current_layer_amount(),
                 "saved_multilayers": self.presets,
@@ -1615,9 +1621,10 @@ class App:
                  "boxes below. Leave a price empty to use the default shown "
                  "next to it. A side with an empty range is left out. "
                  "Type just one price on both the buy and the sell side and "
-                 "press 'add both': the sell price is the ceiling and the "
-                 "buy price is the floor of the plan, and ACTP works out "
-                 "the rest.",
+                 "press any of the add buttons: the sell price is the "
+                 "ceiling and the buy price is the floor of the plan, and "
+                 "ACTP works out the rest (the buy and sell buttons then "
+                 "send just their own side).",
         ).grid(row=9, column=0, columnspan=3, sticky="w", padx=6)
         for var in self.mfields.values():
             var.trace_add("write", self.update_manual_notes)
@@ -1638,7 +1645,7 @@ class App:
         for side in SIDES:
             notes = default_notes(
                 side, values, config.STOP_LOSS_MULTIPLE,
-                config.PIP_SIZE)
+                config.PIP_SIZE, config.CUT_LOSS_FRACTION)
             for key in ("range", "cl", "sl", "tp"):
                 self.mnotes[f"{side}_{key}"].configure(text=notes[key])
 
@@ -2168,7 +2175,9 @@ class App:
 
     def send_manual(self, which: str) -> None:
         try:
-            sides = collect(which, self.manual_values(), config.STOP_LOSS_MULTIPLE)
+            sides = collect(
+                which, self.manual_values(), config.STOP_LOSS_MULTIPLE,
+                config.CUT_LOSS_FRACTION)
             layers = len(resolve_weights(
                 self.multi.get(), self.layers_var.get(),
                 config.SAVED_MULTILAYERS))

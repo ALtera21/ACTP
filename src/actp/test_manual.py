@@ -127,7 +127,7 @@ def test_notes_show_what_empty_boxes_will_use():
     assert notes["tp"].endswith("4002.00")
     typed = default_notes("buy", fields(buy_a="4000", buy_b="4001",
                                         buy_cl="3999"), D(2))
-    assert typed["cl"] == ""
+    assert typed["cl"] == "cut loss = 100% of the range"
     bare = default_notes("sell", fields(), D(3))
     assert "above" in bare["cl"] and ":" not in bare["cl"]
 
@@ -207,3 +207,63 @@ def test_notes_show_the_worked_out_range_and_tp():
     assert "3848.95 - 3876.45" in default_notes(
         "sell", distal_fields(), D(3))["range"]
     assert default_notes("buy", fields(), D(3))["range"] == ""
+
+
+# ---- v2.4.0: cut loss percent ------------------------------------------------
+from actp.manual import (  # noqa: E402
+    cut_loss_fractions, cut_loss_percent, percent_text,
+)
+
+
+def test_cut_loss_percent_of_the_range():
+    assert cut_loss_percent("buy", D(4000), D(4010), D(3995)) == D(50)
+    assert cut_loss_percent("sell", D(4000), D(4010), D(4013)) == D(30)
+    assert percent_text(D(30)) == "30%"
+    assert percent_text(D("45.55")) == "45.6%"
+    assert percent_text(D("12.5")) == "12.5%"
+
+
+def test_the_settings_default_percent_is_used_when_nothing_is_typed():
+    f = fields(buy_a="4000", buy_b="4010", sell_a="4020", sell_b="4030")
+    got = collect("both", f, D(3), D("0.5"))
+    assert got[0].cut_loss == D("3995.00") and got[1].cut_loss == D("4035.00")
+    note = default_notes("buy", f, D(3), None, D("0.5"))["cl"]
+    assert note == "empty = 50% of the range below it: 3995.00"
+
+
+def test_a_typed_cut_loss_sets_the_percent_of_the_other_empty_side():
+    # BUY range 4000-4010, cut loss 3995.5 = 45% of the range; SELL empty
+    f = fields(buy_a="4000", buy_b="4010", buy_cl="3995.5",
+               sell_a="4020", sell_b="4040")
+    assert cut_loss_fractions(f, D("0.3"))["sell"] == (D("0.45"), "other")
+    buy, sell = collect("both", f, D(3), D("0.3"))
+    assert buy.cut_loss == D("3995.50")
+    assert sell.cut_loss == D("4049.00")  # 4040 + 45% x 20
+    assert default_notes("buy", f, D(3))["cl"] == "cut loss = 45% of the range"
+    assert default_notes("sell", f, D(3))["cl"] == (
+        "empty = 45% (same as BUY) of the range above it: 4049.00")
+
+
+def test_with_both_typed_each_side_keeps_its_own_percent():
+    f = fields(buy_a="4000", buy_b="4010", buy_cl="3995.5",
+               sell_a="4020", sell_b="4040", sell_cl="4046")
+    assert cut_loss_fractions(f)["buy"][1] == "typed"
+    assert cut_loss_fractions(f)["sell"] == (D("0.3"), "typed")
+    buy, sell = collect("both", f, D(3), D("0.9"))
+    assert (buy.cut_loss, sell.cut_loss) == (D("3995.50"), D("4046.00"))
+    assert default_notes("sell", f, D(3))["cl"] == "cut loss = 30% of the range"
+
+
+def test_a_cut_loss_inside_the_range_is_not_copied_to_the_other_side():
+    f = fields(buy_a="4000", buy_b="4010", buy_cl="4002",
+               sell_a="4020", sell_b="4040")
+    assert cut_loss_fractions(f, D("0.3"))["sell"] == (D("0.3"), "default")
+
+
+def test_the_one_price_layout_also_shares_a_typed_percent():
+    f = distal_fields()
+    f["buy_cl"] = "3760"  # BUY range 3766.45 - 3793.95 -> 6.45 / 27.5 = 23.45%
+    sell = collect("both", f, D(3))[1]
+    assert sell.cut_loss == default_cut_loss(
+        "sell", sell.low, sell.high,
+        cut_loss_percent("buy", D("3766.45"), D("3793.95"), D(3760)) / 100)

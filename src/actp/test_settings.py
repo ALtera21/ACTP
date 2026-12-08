@@ -178,3 +178,15 @@ def test_auto_reconcile_setting():
     for bad in ({"auto_reconcile": 1},):
         with pytest.raises(ValueError):
             validate(bad)
+
+
+def test_cut_loss_percent_defaults_to_30_and_is_limited(tmp_path):
+    import pytest
+    assert load(tmp_path / "none.json")["cut_loss_percent"] == "30"
+    path = tmp_path / "s.json"
+    path.write_text('{"cut_loss_percent": "45.5"}')
+    assert load(path)["cut_loss_percent"] == "45.5"
+    for bad in ('"0"', '"501"', '"abc"'):
+        path.write_text('{"cut_loss_percent": ' + bad + '}')
+        with pytest.raises(ValueError):
+            load(path)

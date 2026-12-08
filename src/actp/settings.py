@@ -30,6 +30,9 @@ DEFAULTS: dict[str, Any] = {
     "layer_amount": 6,
     # Manual Input: an empty Stop Loss box = this many times the range.
     "stop_loss_multiple": "3",
+    # Manual Input: an empty Cut Loss box = this percent of the range beyond
+    # it (a cut loss typed on the other side has priority).
+    "cut_loss_percent": "30",
     "auto_reconcile": False,
     # Saved MultiLayer: {"4": "1,1,1,2"}. Used when the MultiLayer box is
     # empty and the Layer amount is that number.
@@ -126,6 +129,10 @@ def validate(raw: Any) -> dict[str, Any]:
     if not Decimal("0.1") <= multiple <= Decimal("100"):
         raise ValueError("Stop loss multiple must be between 0.1 and 100.")
     out["stop_loss_multiple"] = format(multiple.normalize(), "f")
+    cut_pct = _dec(out["cut_loss_percent"], "Cut loss percent")
+    if not Decimal("1") <= cut_pct <= Decimal("500"):
+        raise ValueError("Cut loss percent must be between 1 and 500.")
+    out["cut_loss_percent"] = format(cut_pct.normalize(), "f")
     out["layer_amount"] = _int(out["layer_amount"], "Layer amount", 2, 200)
     out["saved_multilayers"] = _presets(out["saved_multilayers"])
     out["confirm"] = _confirm_validate(out["confirm"])
