@@ -41,6 +41,11 @@ DEFAULTS: dict[str, Any] = {
     "confirm": _confirm_defaults(),
     # Window language: "en" (English) or "id" (Bahasa Indonesia).
     "language": "en",
+    # The estimated loss is shown in "USD" or in Rupiah ("IDR"). The Rupiah
+    # per 1 USD is read from the internet by ACTP and kept here.
+    "loss_currency": "USD",
+    "usd_idr_rate": "",
+    "usd_idr_stamp": "",
     # "light" or "dark" (the sun / moon button on the main window).
     "theme": "light",
     # The Auto-TP tick box on the main window (remembered between runs).
@@ -158,6 +163,18 @@ def validate(raw: Any) -> dict[str, Any]:
         raise ValueError("Theme must be light or dark.")
     if out["language"] not in ("en", "id"):
         raise ValueError("Language must be English (en) or Bahasa Indonesia (id).")
+    if out["loss_currency"] not in ("USD", "IDR"):
+        raise ValueError("The calculated currency must be USD or Rupiah.")
+    rate = str(out["usd_idr_rate"]).strip()
+    if rate:
+        try:
+            ok = Decimal(rate).is_finite() and Decimal(rate) > 0
+        except InvalidOperation:
+            ok = False
+        if not ok:
+            rate = ""                       # a broken saved rate is dropped
+    out["usd_idr_rate"] = rate
+    out["usd_idr_stamp"] = str(out["usd_idr_stamp"]).strip()
     return out
 
 

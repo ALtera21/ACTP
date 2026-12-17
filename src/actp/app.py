@@ -15,6 +15,7 @@ import random
 import time
 import subprocess
 import sys
+import threading
 import tkinter as tk
 import traceback
 from datetime import datetime
@@ -43,7 +44,8 @@ from actp.layers import (
     resolve_weights, summarize_lots,
 )
 from actp.manual import SIDES, build_plan_text, collect, default_notes
-from actp.pips import preview_text
+from actp import fx_rate, loss_estimate
+from actp.pips import plan_losses, preview_text
 from actp.parser import parse_message
 from actp.timeframes import TIMEFRAME_SECONDS, TIMEFRAMES, clock_text
 
@@ -61,7 +63,7 @@ RED_TEXT = P["red_text"]
 DANGER_BG = P["danger_bg"]
 BUY_GREEN = "#2e7d32"
 SELL_RED = "#d30404"   # a lighter orange-red, so it can't be mistaken for KILL ALL (#b00020)
-VERSION = "2.4.0"
+VERSION = "2.5.0"
 
 RISK_TEXT = (
     "ACTP places REAL orders on whichever MetaTrader 5 account is logged in, "
@@ -384,6 +386,7 @@ class Tooltip:
     def __init__(self, widget: tk.Misc, text: str) -> None:
         self.widget = widget
         self.text = text
+        self.extra: list[tuple[str, str]] = []   # [(text, colour)] last line
         self._job: str | None = None
         self._tip: tk.Toplevel | None = None
         widget.bind("<Enter>", self._enter, add="+")
@@ -403,8 +406,17 @@ class Tooltip:
             tip = tk.Toplevel(self.widget)
             tip.wm_overrideredirect(True)
             tip.wm_geometry(f"+{x}+{y}")
-            tk.Label(tip, text=self.text, bg="#ffffe0", fg="black",
-                     relief="solid", borderwidth=1, padx=4, pady=2).pack()
+            box = tk.Frame(tip, bg="#ffffe0", relief="solid", borderwidth=1)
+            box.pack()
+            tk.Label(box, text=self.text, bg="#ffffe0", fg="black",
+                     justify="left", padx=4, pady=2).pack(anchor="w")
+            if self.extra:
+                line = tk.Frame(box, bg="#ffffe0")
+                line.pack(anchor="w", padx=4, pady=(0, 3))
+                for part, colour in self.extra:
+                    tk.Label(line, text=part, bg="#ffffe0", fg=colour,
+                             font=("TkDefaultFont", 9, "bold"), padx=0,
+                             pady=0).pack(side="left")
             self._tip = tip
         except tk.TclError:
             self._tip = None
@@ -612,6 +624,8 @@ class SettingsDialog:
         self.ask = {key: tk.BooleanVar(value=config.CONFIRM.get(key, True))
                     for key in confirm_logic.ACTIONS}
         self.lang = tk.StringVar(value=i18n.LANGUAGES[config.LANGUAGE])
+        self.currency = tk.StringVar(
+            value="Rupiah" if config.LOSS_CURRENCY == "IDR" else "USD")
         self.ask_all = tk.BooleanVar(
             value=confirm_logic.parent_on(
                 {k: v.get() for k, v in self.ask.items()}))
@@ -679,6 +693,11 @@ class SettingsDialog:
         ttk.Combobox(win, textvariable=self.lang, state="readonly", width=18,
                      values=list(i18n.LANGUAGES.values())
                      ).grid(row=11, column=1, sticky="w", **pad)
+        tk.Label(win, text="Calculated currency in").grid(
+            row=12, column=0, sticky="w", **pad)
+        ttk.Combobox(win, textvariable=self.currency, state="readonly",
+                     width=18, values=["USD", "Rupiah"]
+                     ).grid(row=12, column=1, sticky="w", **pad)
 
         danger = tk.Frame(win, bg=DANGER_BG, highlightthickness=2,
                           highlightbackground=SELL_RED,
@@ -709,7 +728,7 @@ class SettingsDialog:
                  "it was sent with. With auto cut loss OFF, nothing closes a "
                  "plan automatically: only the broker's SL/TP, KILL ALL, or "
                  "you.",
-        ).grid(row=12, column=0, columnspan=3, sticky="w", **pad)
+        ).grid(row=13, column=0, columnspan=3, sticky="w", **pad)
 
         tk.Checkbutton(
             win, text="Auto reconcile: after a timeout or lost connection, "
@@ -908,6 +927,10 @@ class SettingsDialog:
                 "language": next(
                     (c for c, n in i18n.LANGUAGES.items()
                      if n == self.lang.get()), "en"),
+                "loss_currency": ("IDR" if self.currency.get() == "Rupiah"
+                                  else "USD"),
+                "usd_idr_rate": config.USD_IDR_RATE,
+                "usd_idr_stamp": config.USD_IDR_STAMP,
             }
             values = cfg.validate(raw)
         except (ValueError, InvalidOperation) as exc:
@@ -924,6 +947,7 @@ class SettingsDialog:
         except OSError as exc:
             messagebox.showerror("ACTP", f"Cannot save: {exc}", parent=self.win)
             return
+        config.LOSS_CURRENCY = values["loss_currency"]   # takes effect now
         self.saved = True
         if self.first_run and self.make_shortcut.get():
             problem = shortcut.create_desktop_shortcut()
@@ -1043,8 +1067,18 @@ class App:
             font=("TkDefaultFont", 10, "bold"))
         # pips of each side, before you press Send
         self.pip_preview.pack(fill="x")
+        # the loss between the Cut Loss and the Stop Loss, per side
+        self.paste_loss_row = tk.Frame(paste_tab)
+        self.paste_loss_row.pack(fill="x")
+        self.paste_loss = {
+            side: self.make_loss_widget(self.paste_loss_row, side)
+            for side in ("BUY", "SELL")}
         self.box.bind("<<Modified>>", self.update_pip_preview)
         self.build_manual(manual_tab)
+        self._fx_busy = False
+        self._fx_result: tuple[str, str] | None = None
+        self._fx_shown: tuple[str, str] = ("", "")
+        self.root.after(1000, self.fx_tick)
 
         multi_row = tk.Frame(root)
         multi_row.pack(fill="x", padx=8, pady=(6, 0))
@@ -1072,6 +1106,8 @@ class App:
         self._lot_text = self.lot_var.get()
         lot_box = tk.Entry(multi_row, textvariable=self.lot_var, width=4)
         lot_box.pack(side="left", padx=6)
+        for var in (self.multi, self.layers_var, self.lot_var):
+            var.trace_add("write", self.refresh_losses)   # the loss follows them
         lot_box.bind("<FocusOut>", self.apply_lot)
         lot_box.bind("<Return>", self.apply_lot)
         tk.Label(multi_row, text="Candle:").pack(side="left", padx=(6, 0))
@@ -1572,9 +1608,10 @@ class App:
     def build_manual(self, tab: tk.Misc) -> None:
         self.mfields: dict[str, tk.StringVar] = {}
         self.mnotes: dict[str, tk.Label] = {}
+        self.mloss: dict[str, dict[str, Any]] = {}
         grey = {"fg": GREY, "anchor": "w", "justify": "left"}
         for block, side in enumerate(reversed(SIDES)):  # sell on top
-            top = block * 4
+            top = block * 5
             color = BUY_GREEN if side == "buy" else SELL_RED
             tk.Label(tab, text=f"{side} range:", fg=color,
                      font=("TkDefaultFont", 9, "bold")).grid(
@@ -1588,6 +1625,7 @@ class App:
                     tk.Label(rng, text=tail).pack(side="left")
             # the range note holds the pips: bold and coloured by side
             note = tk.Label(tab, text="", anchor="w", justify="left",
+                            wraplength=480,
                             fg=GREEN_TEXT if side == "buy" else RED_TEXT,
                             font=("TkDefaultFont", 9, "bold"))
             note.grid(row=top, column=2, sticky="w", padx=8, pady=(6, 0))
@@ -1604,8 +1642,14 @@ class App:
                 note = tk.Label(tab, text="", **grey)
                 note.grid(row=top + offset, column=2, sticky="w", padx=8)
                 self.mnotes[f"{side}_{key}"] = note
+            tk.Label(tab, text=f"{side} loss:").grid(
+                row=top + 4, column=0, sticky="w", padx=6)
+            loss_frame = tk.Frame(tab)
+            loss_frame.grid(row=top + 4, column=1, columnspan=2, sticky="w")
+            self.mloss[side.upper()] = self.make_loss_widget(
+                loss_frame, side.upper(), place=False)
         buttons = tk.Frame(tab)
-        buttons.grid(row=8, column=0, columnspan=3, sticky="w", padx=6, pady=8)
+        buttons.grid(row=10, column=0, columnspan=3, sticky="w", padx=6, pady=8)
         tk.Button(buttons, text="add buy PO range", fg="white", bg=BUY_GREEN,
                   command=lambda: self.send_manual("buy")).pack(side="left")
         tk.Button(buttons, text="add sell PO range", fg="white", bg=SELL_RED,
@@ -1625,7 +1669,7 @@ class App:
                  "ceiling and the buy price is the floor of the plan, and "
                  "ACTP works out the rest (the buy and sell buttons then "
                  "send just their own side).",
-        ).grid(row=9, column=0, columnspan=3, sticky="w", padx=6)
+        ).grid(row=11, column=0, columnspan=3, sticky="w", padx=6)
         for var in self.mfields.values():
             var.trace_add("write", self.update_manual_notes)
         self.update_manual_notes()
@@ -1634,8 +1678,154 @@ class App:
         if not self.box.edit_modified():
             return
         self.box.edit_modified(False)
+        self.show_pip_preview()
+
+    def show_pip_preview(self) -> None:
+        """Pips and losses of a pasted message."""
+        message = self.box.get("1.0", "end")
+        cent = loss_estimate.is_cent_account(config.SYMBOL)
+        cur = self.loss_currency()
+        losses = plan_losses(message, self.loss_for)
         self.pip_preview.configure(
-            text=preview_text(self.box.get("1.0", "end"), config.PIP_SIZE))
+            text=preview_text(message, config.PIP_SIZE))
+        shown = [side for side in ("BUY", "SELL") if side in losses]
+        for side, widget in self.paste_loss.items():
+            widget["frame"].pack_forget()
+        for side in shown:                       # BUY first, then SELL
+            self.fill_loss_widget(self.paste_loss[side], losses[side], cent,
+                                  cur)
+            self.paste_loss[side]["frame"].pack(side="left", padx=(0, 16))
+
+    # ---- estimated loss (cut loss to stop loss) -------------------------
+    def loss_setup(self) -> tuple[list[Decimal], Decimal] | None:
+        """The MultiLayer weights and the lot of the next plan, from the
+        boxes. None while a box holds something unusable."""
+        try:
+            weights = resolve_weights(
+                self.multi.get(), self.layers_var.get(),
+                config.SAVED_MULTILAYERS)
+            lot = Decimal(self.lot_var.get().strip())
+        except (ValueError, ArithmeticError, AttributeError, tk.TclError):
+            return None
+        return (weights, lot) if lot > 0 else None
+
+    def loss_currency(self) -> "loss_estimate.Currency":
+        """The currency the loss is shown in, with the saved Rupiah rate."""
+        try:
+            rate = Decimal(config.USD_IDR_RATE) if config.USD_IDR_RATE else None
+        except InvalidOperation:
+            rate = None
+        return loss_estimate.Currency(
+            config.LOSS_CURRENCY, rate, config.USD_IDR_STAMP)
+
+    def fx_tick(self) -> None:
+        """Every few seconds: pick up a new Rupiah rate, ask for one when
+        Rupiah is chosen and the saved rate is missing or an hour old. The
+        internet read runs in a thread, so the window never waits for it."""
+        try:
+            if self._fx_result is not None:
+                rate, stamp = self._fx_result
+                self._fx_result = None
+                config.USD_IDR_RATE, config.USD_IDR_STAMP = rate, stamp
+                try:
+                    cfg.update(config.SETTINGS_PATH, usd_idr_rate=rate,
+                               usd_idr_stamp=stamp)
+                except (ValueError, OSError) as exc:
+                    self.log(f"WARN: could not save the Rupiah rate: {exc}")
+            if (config.LOSS_CURRENCY == "IDR" and not self._fx_busy
+                    and fx_rate.is_stale(config.USD_IDR_STAMP,
+                                         datetime.now())):
+                self._fx_busy = True
+                threading.Thread(target=self.fx_fetch, daemon=True).start()
+            shown = (config.LOSS_CURRENCY, config.USD_IDR_RATE)
+            if shown != self._fx_shown:
+                self._fx_shown = shown
+                self.refresh_losses()
+        except (tk.TclError, AttributeError):
+            pass
+        finally:
+            try:
+                self.root.after(5000, self.fx_tick)
+            except tk.TclError:
+                pass
+
+    def fx_fetch(self) -> None:
+        """(thread) read the rate; on failure keep the old one, try again in
+        a minute (the stamp stays old, so the next tick asks again)."""
+        try:
+            rate = fx_rate.fetch()
+            self._fx_result = (format(rate.normalize(), "f"),
+                               datetime.now().strftime(fx_rate.TIME_FORMAT))
+        except RuntimeError:
+            time.sleep(55)
+        finally:
+            self._fx_busy = False
+
+    def loss_factor(self) -> Decimal:
+        return loss_estimate.FACTOR
+
+    def loss_for(self, side: str, low: Decimal, high: Decimal, cut: Decimal,
+                 sl: Decimal) -> "loss_estimate.SideLoss | None":
+        setup = self.loss_setup()
+        if setup is None:
+            return None
+        try:
+            return loss_estimate.estimate(
+                side, low, high, cut, sl, setup[0], setup[1],
+                self.loss_factor())
+        except (ValueError, ArithmeticError):
+            return None
+
+    def make_loss_widget(self, parent: tk.Misc, side: str,
+                         place: bool = True) -> dict[str, Any]:
+        """'BUY estimated loss between 124.23 - 212.23 USC' and its (i)."""
+        frame = tk.Frame(parent)
+        if not place:
+            frame.pack(anchor="w")
+        label = tk.Label(
+            frame, text="", anchor="w",
+            fg=GREEN_TEXT if side == "BUY" else RED_TEXT,
+            font=("TkDefaultFont", 9, "bold"))
+        label.pack(side="left")
+        icon = self.make_info_icon(frame, "")
+        icon.pack_forget()
+        return {"frame": frame, "label": label, "icon": icon}
+
+    def fill_loss_widget(self, widget: dict[str, Any], loss, cent: bool,
+                         cur: "loss_estimate.Currency | None" = None) -> None:
+        cur = cur or loss_estimate.Currency()
+        if loss is None:
+            widget["label"].configure(text="")
+            widget["icon"].pack_forget()
+            return
+        widget["label"].configure(text=loss_estimate.label_text(loss, cent, cur))
+        widget["icon"].tooltip.text = loss_estimate.info_text(loss, cent, cur)
+        widget["icon"].tooltip.extra = loss_estimate.rate_segments(cur)
+        widget["icon"].pack(side="left", padx=4)
+
+    def manual_losses(self, values: dict[str, str]) -> dict[str, Any]:
+        """{"BUY": SideLoss, "SELL": SideLoss} of the sides the Manual Input
+        boxes describe (empty and default boxes use ACTP's defaults)."""
+        out: dict[str, Any] = {}
+        for side in SIDES:
+            try:
+                built = collect(side, values, config.STOP_LOSS_MULTIPLE,
+                                config.CUT_LOSS_FRACTION)[0]
+            except (ValueError, ArithmeticError):
+                continue
+            loss = self.loss_for(side, built.low, built.high, built.cut_loss,
+                                 built.sl)
+            if loss is not None:
+                out[side.upper()] = loss
+        return out
+
+    def refresh_losses(self, *_args) -> None:
+        """The lot, layers or MultiLayer changed."""
+        try:
+            self.update_manual_notes()
+            self.show_pip_preview()
+        except (AttributeError, tk.TclError):
+            pass  # a box is still being built
 
     def manual_values(self) -> dict[str, str]:
         return {key: var.get() for key, var in self.mfields.items()}
@@ -1648,6 +1838,13 @@ class App:
                 config.PIP_SIZE, config.CUT_LOSS_FRACTION)
             for key in ("range", "cl", "sl", "tp"):
                 self.mnotes[f"{side}_{key}"].configure(text=notes[key])
+        # the estimated loss (Cut Loss to Stop Loss) of each side
+        cent = loss_estimate.is_cent_account(config.SYMBOL)
+        cur = self.loss_currency()
+        losses = self.manual_losses(values)
+        for side in SIDES:
+            self.fill_loss_widget(self.mloss[side.upper()],
+                                  losses.get(side.upper()), cent, cur)
 
     def clear_manual(self) -> None:
         for var in self.mfields.values():
@@ -2204,7 +2401,7 @@ class App:
         icon.create_oval(1, 1, 15, 15, outline=P["fg"], width=1)
         icon.create_text(8, 8, text="i", fill=P["fg"],
                          font=("TkDefaultFont", 8, "bold"))
-        Tooltip(icon, text)
+        icon.tooltip = Tooltip(icon, text)    # its text can be changed later
         return icon
 
     def save_auto_remove(self, *_args) -> None:

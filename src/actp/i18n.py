@@ -87,6 +87,28 @@ ID: dict[str, str] = {
     # ---- manual input ----
     "{side} range:": "Range {side}:",
     "{side} cut loss:": "Cut loss {side}:",
+    "{side} loss:": "Loss {side}:",
+    "Calculated currency in": "Mata uang perhitungan",
+    "between": "antara",
+    "estimated loss": "estimasi rugi",
+    "{side} range {pips} pips": "{side} range {pips} pip",
+    ", cut loss {percent}": ", cut loss {percent}",
+    "Estimated loss on the {side} side, if only layer 1 is entered (the Cut Loss is at 0%).":
+        "Estimasi rugi di sisi {side}, jika hanya layer 1 yang masuk (Cut Loss di 0%).",
+    "Estimated loss on the {side} side, if all {n} layers are filled.":
+        "Estimasi rugi di sisi {side}, jika semua {n} layer terisi.",
+    "If the Cut Loss is hit, the loss is at least {amount}.":
+        "Jika Cut Loss kena, rugi minimal {amount}.",
+    "It can be larger when the candle closes beyond the Cut Loss price.":
+        "Bisa lebih besar jika candle ditutup melewati harga Cut Loss.",
+    "If the Stop Loss is hit, the loss is {amount}.":
+        "Jika Stop Loss kena, rugi {amount}.",
+    "Based on the lot, MultiLayer and Layer amount currently set. Spread and commission are not included.":
+        "Berdasarkan lot, MultiLayer, dan Jumlah layer yang sedang diatur. Spread dan komisi tidak termasuk.",
+    "Rupiah rate not available yet: amounts are shown in USD.":
+        "Kurs Rupiah belum tersedia: jumlah ditampilkan dalam USD.",
+    "Rate: 1 USD = ": "Kurs: 1 USD = ",
+    "  (read {time})": "  (dibaca {time})",
     "{side} stop loss:": "Stop loss {side}:",
     "{side} take profit:": "Take profit {side}:",
     "add buy PO range": "tambah range PO buy",
@@ -421,3 +443,9 @@ def tr(text: Any, _depth: int = 0) -> Any:
             values = {n: tr(v, _depth + 1) for n, v in zip(names, match.groups())}
             return lead + indonesian.format(**values) + tail
     return text
+
+
+def template(english: str) -> str:
+    """The Indonesian text of an English one, {name} places kept, for texts
+    that the caller fills in itself (English when not Indonesian)."""
+    return ID.get(english, english) if _language == "id" else english

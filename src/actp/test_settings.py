@@ -190,3 +190,19 @@ def test_cut_loss_percent_defaults_to_30_and_is_limited(tmp_path):
         path.write_text('{"cut_loss_percent": ' + bad + '}')
         with pytest.raises(ValueError):
             load(path)
+
+
+def test_the_settings_dialog_defines_every_variable_it_uses():
+    """tkinter is not available in the tests, so check the source: a variable
+    used in the dialog (self.clp ...) must be created in its __init__."""
+    import re
+    from pathlib import Path
+    text = (Path(__file__).parent / "app.py").read_text(encoding="utf-8")
+    start = text.index("class SettingsDialog")
+    end = text.index("\nclass ", start + 10)
+    body = text[start:end]
+    made = set(re.findall(r"self\.(\w+)\s*=", body))
+    made |= set(re.findall(r"def (\w+)\(self", body))
+    used = set(re.findall(r"textvariable=self\.(\w+)", body))
+    used |= set(re.findall(r"variable=self\.(\w+)", body))
+    assert not used - made, used - made

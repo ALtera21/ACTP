@@ -4,7 +4,10 @@ No tkinter here, so it can be tested. One pip is config.PIP_SIZE price units
 (XAUUSD: 0.10), the same size the re-entry window uses.
 """
 from decimal import Decimal
+from typing import Callable
 
+from actp import i18n
+from actp.loss_estimate import SideLoss
 from actp.manual import cut_loss_percent, percent_text
 from actp.parser import parse_plan
 
@@ -59,15 +62,41 @@ def plan_cut_percents(message: str) -> dict[str, Decimal]:
     return out
 
 
+def plan_losses(message: str,
+                loss_for: Callable[[str, Decimal, Decimal, Decimal, Decimal],
+                                   SideLoss | None]) -> dict[str, SideLoss]:
+    """{"BUY": SideLoss, "SELL": SideLoss} of the sides a pasted message has.
+    `loss_for(side, low, high, cut_loss, stop_loss)` knows the lot and the
+    layers; it may return None (nothing to show)."""
+    try:
+        plan = parse_plan(message)
+    except (ValueError, KeyError, ArithmeticError):
+        return {}
+    out: dict[str, SideLoss] = {}
+    for side in ("BUY", "SELL"):
+        section = plan.get(side.lower())
+        if not section or section.get("cut_loss") is None:
+            continue
+        low = min(section["area_start"], section["area_end"])
+        high = max(section["area_start"], section["area_end"])
+        loss = loss_for(side.lower(), low, high, section["cut_loss"],
+                        section["sl"])
+        if loss is not None:
+            out[side] = loss
+    return out
+
+
 def preview_text(message: str, pip_size: Decimal) -> str:
-    """'BUY range 12.3 pips, cut loss 30%   |   SELL range 10.1 pips, cut
-    loss 30%', or '' if no plan."""
+    """'BUY range 12.3 pips, cut loss 30%   |   SELL range ...', or '' if no
+    plan. (The estimated loss has its own line, see loss_estimate.)"""
     pips = plan_pips(message, pip_size)
     cuts = plan_cut_percents(message)
     parts = []
     for side, value in pips.items():
-        text = f"{side} range {value} pips"
+        text = i18n.template("{side} range {pips} pips").format(
+            side=side, pips=value)
         if side in cuts:
-            text += f", cut loss {percent_text(cuts[side])}"
+            text += i18n.template(", cut loss {percent}").format(
+                percent=percent_text(cuts[side]))
         parts.append(text)
     return "   |   ".join(parts)

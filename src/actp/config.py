@@ -47,6 +47,9 @@ LAYER_AMOUNT = _v["layer_amount"]
 SAVED_MULTILAYERS: dict[str, str] = dict(_v["saved_multilayers"])
 CONFIRM: dict[str, bool] = dict(_v["confirm"])
 LANGUAGE = _v["language"]
+LOSS_CURRENCY = _v["loss_currency"]
+USD_IDR_RATE = _v["usd_idr_rate"]       # text; "" = not read yet
+USD_IDR_STAMP = _v["usd_idr_stamp"]
 THEME = _v["theme"]
 AUTO_TP = _v["auto_tp"]
 TP_INCLUDE_PENDING = _v["tp_include_pending"]
