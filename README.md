@@ -21,7 +21,7 @@ ACTP memasang sekumpulan order pending MT5 berlapis dari trade plan yang Anda te
   </a>
 </p>
 
-> Video ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.4.0.
+> Video ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.5.0.
 
 ## 💻 Persyaratan
 
@@ -38,7 +38,7 @@ Sebelum memasang ACTP, pastikan Anda punya:
 
 Unduh rilis ACTP terbaru dari halaman GitHub Releases resmi:
 
-**[KLIK DI SINI UNTUK MENGUNDUH ACTP – RILIS TERBARU](https://github.com/ALtera21/ACTP/releases/download/v2.4.0/dist.zip)**
+**[KLIK DI SINI UNTUK MENGUNDUH ACTP – RILIS TERBARU](https://github.com/ALtera21/ACTP/releases/download/v2.5.0/dist.zip)**
 
 1. Unduh file `.zip` yang tersedia di bagian **Assets**.
 2. Ekstrak file ZIP ke folder pilihan Anda.
@@ -52,13 +52,13 @@ Contoh:
 C:\ACTP
 ```
 
-**Verifikasi unduhan Anda (v2.4.0):** di PowerShell jalankan
+**Verifikasi unduhan Anda (v2.5.0):** di PowerShell jalankan
 ```powershell
 Get-FileHash .\dist.zip -Algorithm SHA256
 ```
-lalu bandingkan dengan: `6b9ccf33d6fa7ea744b985ea10677190c4a88ceb72b4d3f059290b0a796db611`
+lalu bandingkan dengan: `f6b46f17571de1f597cdcd2b77e0fa1e5ee537203ea3bcba9a7335ee5a228c4f`
 
-**Update dari v2.0.x, v2.1.x, v2.2.0, v2.3.0 atau v2.3.1:** tutup ACTP, ekstrak v2.4.0 ke folder baru dan jalankan. Pengaturan dan data tersimpan di `%APPDATA%\ACTP` ikut terbawa, dan plan yang masih terbuka tetap berjalan. Pilihan yang sudah Anda simpan (misalnya Auto-TP mati) tetap dipakai; nilai bawaan yang baru hanya berlaku untuk pengaturan yang belum pernah disimpan.
+**Update dari v2.0.x sampai v2.4.x:** tutup ACTP, ekstrak v2.5.0 ke folder baru dan jalankan. Pengaturan dan data tersimpan di `%APPDATA%\ACTP` ikut terbawa, dan plan yang masih terbuka tetap berjalan. Pilihan yang sudah Anda simpan (misalnya Auto-TP mati) tetap dipakai; nilai bawaan yang baru hanya berlaku untuk pengaturan yang belum pernah disimpan.
 
 **Update dari v1.1.0:** langkahnya sama. Plan yang masih terbuka dari v1.1.0 tetap memakai Cut Loss timer-tahan yang lama.
 
@@ -95,8 +95,8 @@ Batas: 2 sampai 200 layer per sisi, maksimal 400 order per plan, harga dengan 2 
 
 | Kontrol | Fungsinya |
 |---|---|
-| Tab **Tempel pesan** | Tempat menempel pesan. Di bawah kotaknya, ACTP menampilkan pip tiap sisi plan (misalnya `BUY range 21.9 pips   |   SELL range 21.9 pips`) sebelum Anda menekan Kirim. |
-| Tab **Input Manual** | Membuat plan secara manual (lihat "Input Manual" di bawah). Pip tiap range tampil di samping kotaknya. |
+| Tab **Tempel pesan** | Tempat menempel pesan. Di bawah kotaknya, ACTP menampilkan pip tiap sisi plan (misalnya `BUY range 21.9 pips, cut loss 30%   |   SELL range 21.9 pips, cut loss 30%`) dan, di baris berikutnya, perkiraan kerugian tiap sisi (lihat "Perkiraan kerugian" di bawah), sebelum Anda menekan Kirim. |
+| Tab **Input Manual** | Membuat plan secara manual (lihat "Input Manual" di bawah). Pip tiap range tampil di samping kotaknya, dan perkiraan kerugian tiap sisi punya baris "Loss:" sendiri. |
 | Kotak **MultiLayer** | Opsional. Mengatur pengali lot tiap layer dan jumlah layer untuk plan yang Anda kirim berikutnya (lihat "MultiLayer" di bawah). |
 | **Jumlah layer** | Berapa layer yang didapat plan berikutnya saat MultiLayer kosong (2 sampai 200). |
 | **Lot** | Lot dasar tiap order. Perubahan langsung berlaku dan disimpan. Dicek terhadap minimum, kelipatan, dan maksimum broker Anda. |
@@ -193,13 +193,20 @@ Tab **Input Manual** memungkinkan Anda membuat plan tanpa pesan WhatsApp. Isi **
 
 | Harga | Nilai bawaan |
 |---|---|
-| Cut loss | **Cut loss manual = % of range** (Pengaturan, bawaan 30%) dari lebar range, di luar ujung jauh range. Cut loss yang Anda ketik di satu sisi menentukan persentase untuk sisi lain yang kosong |
+| Cut loss | **Cut loss manual = ___ % dari range** (Pengaturan, bawaan 30%) dari lebar range, di luar ujung jauh range. Jika Anda mengetik Cut Loss di satu sisi, Cut Loss yang kosong di sisi lain memakai persentase yang sama. |
 | Stop loss | **SL Manual = x range** (Pengaturan, bawaan 3) kali lebar range, di luar ujung jauh |
 | Take profit | Satu lebar range melewati layer teratas |
 
-**Satu harga per sisi.** Alih-alih dua range, Anda bisa mengetik **satu harga di sisi SELL dan satu harga di sisi BUY** (di kotak mana pun) lalu menekan salah satu dari **tambah range PO buy**, **tambah range PO sell**, atau **tambah range PO buy dan sell**. Tombol buy dan sell hanya mengirim sisinya sendiri, dengan range dan TP hasil hitungan yang sama. Harga SELL adalah batas atas (sell distal) dan harga BUY adalah batas bawah (buy distal). TP kedua sisi tepat di tengah, dan ujung proximal tiap sisi berada di tengah antara ujung distal-nya dan TP. Dengan 0 = batas bawah dan 1 = batas atas, serta pengali Stop loss bawaan 3, levelnya: Stop loss -0.75, Cut loss -0.075, BUY distal 0, BUY proximal 0.25, TP 0.5, SELL proximal 0.75, SELL distal 1, Cut loss 1.075, Stop loss 1.75. Petunjuk abu-abu di samping kotak menampilkan range dan TP hasil hitungan sebelum Anda mengirim.
+**Satu harga per sisi.** Alih-alih dua range, Anda bisa mengetik **satu harga di sisi SELL dan satu harga di sisi BUY** (di kotak mana pun) lalu menekan **tambah range PO buy dan sell**. Harga SELL adalah batas atas (sell distal) dan harga BUY adalah batas bawah (buy distal). TP kedua sisi tepat di tengah, dan ujung proximal tiap sisi berada di tengah antara ujung distal-nya dan TP. Dengan 0 = batas bawah dan 1 = batas atas, serta pengali Stop loss bawaan 3, levelnya: Stop loss -0.75, Cut loss -0.075, BUY distal 0, BUY proximal 0.25, TP 0.5, SELL proximal 0.75, SELL distal 1, Cut loss 1.075, Stop loss 1.75. Petunjuk abu-abu di samping kotak menampilkan range dan TP hasil hitungan sebelum Anda mengirim.
 
-**Pip.** Di samping tiap range, ACTP menampilkan lebarnya dalam pip (1 pip = 0.10), juga pada mode satu harga per sisi, di mana yang tampil adalah pip range hasil hitungan.
+**Pip.** Di samping tiap range, ACTP menampilkan lebarnya dalam pip (1 pip = 0.10), juga pada mode satu harga per sisi, di mana yang tampil adalah pip range hasil hitungan. Cut Loss yang Anda ketik menampilkan seberapa jauh di luar range, misalnya `cut loss = 45% of the range`.
+
+**Perkiraan kerugian.** Sebelum mengirim, ACTP menampilkan berapa kerugian tiap sisi jika Cut Loss atau Stop Loss kena, sebagai satu rentang di bawah jumlah pip, misalnya `BUY estimasi rugi antara 124.23 - 212.23 USC ($1.24 - $2.12)` (dalam mode Bahasa Indonesia). Arahkan kursor ke **(i)** di sampingnya untuk penjelasan: kerugian jika Cut Loss kena **minimal** angka pertama (candle yang close di luar harga Cut Loss bisa lebih mahal), dan kerugian jika Stop Loss kena adalah angka kedua.
+
+- Dihitung dari **semua layer** dengan lot masing-masing, memakai kotak **Layer amount**, **MultiLayer** dan **Lot** sesuai isinya sekarang, dan ikut berubah saat Anda mengeditnya. Cut Loss 0% hanya menghitung layer 1.
+- **Akun cent** (simbol berakhiran `c`, misalnya `XAUUSDc`) menampilkan USC dan dolar. **Akun standar** (`XAUUSD`) hanya menampilkan USD.
+- **Mata uang:** Pengaturan → **Mata uang perhitungan**, tepat di bawah Bahasa: **USD** (bawaan) atau **Rupiah**. Dengan Rupiah, jumlah dolar ditampilkan dalam Rupiah, dan **(i)** menambahkan kurs yang dipakai, misalnya `Kurs: 1 USD = Rp 16.250` (merah dan biru). ACTP membaca kurs dari halaman publik gratis lewat internet (tanpa akun), paling sering sekali per jam, dan menyimpan kurs terakhir yang didapat, jadi angka tetap tampil saat internet mati. Jika belum ada kurs, ACTP menampilkan USD dan menyebutkannya di **(i)**.
+- Dihitung 100 per lot untuk setiap 1.00 harga. Spread dan komisi tidak termasuk, jadi anggap ini perkiraan.
 
 Layer dan lot diambil dari kotak **Jumlah layer** dan **MultiLayer**. Tab ini menulis teks `PLAN` biasa dan mengirimnya melalui pemeriksaan yang sama dengan pesan tempel, jadi Anda mendapat ringkasan dan popup konfirmasi yang sama.
 
@@ -230,7 +237,7 @@ Kotak **MultiLayer** di bawah kotak tempel memungkinkan Anda memilih ukuran seti
   <img src="docs/multilayer.gif" width="500" alt="Mengetik daftar MultiLayer dan melihat lot tiap layer">
 </p>
 
-> GIF ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.4.0.
+> GIF ini menampilkan v1.0.2. Lihat [catatan rilis](https://github.com/ALtera21/ACTP/releases) untuk yang baru di v2.5.0.
 
 - **Layer 1 adalah harga pertama yang dicapai pasar** (BUY: entry tertinggi, SELL: entry terendah). Lot yang lebih besar pada contoh di atas adalah layer terdalam.
 - Daftar ini juga menentukan jumlah layer. ACTP menyebar sebanyak itu layer secara merata di area plan, berapa pun jumlah layer yang tertulis di pesan.
@@ -300,6 +307,7 @@ Atur ini di **Pengaturan...** (atau di jendela utama bila disebutkan). Nilai baw
 | Persen Auto remove | 90 | 1 sampai 100 | Jendela utama. |
 | Maks. layer di harga pasar per sisi | 3 | 0 sampai 200 | Lihat "Plan terlambat". |
 | SL Manual = x range | 3 | 0.1 sampai 100 | Jarak Stop loss bawaan untuk tab Input Manual. |
+| Cut loss manual = % dari range | 30 | 1 sampai 500 | Cut Loss bawaan tab Input Manual: persentase ini dari range, di luar ujung jauhnya. |
 | Auto cut loss | Hidup | Hidup / Mati | Lihat "Cut Loss". |
 | Pakai timer lama | Mati | Hidup / Mati | Memakai aturan waktu-tahan + SCL, bukan candle. |
 | Waktu tahan | 60 dtk | 10 sampai 3600 | Hanya timer lama: berapa lama pelanggaran Cut Loss harus bertahan. |
@@ -307,6 +315,7 @@ Atur ini di **Pengaturan...** (atau di jendela utama bila disebutkan). Nilai baw
 | Jarak SCL | 15 % | 5 sampai 95 | Hanya timer lama: seberapa jauh dari Cut Loss ke arah SL garis SCL berada. |
 | Konfirmasi popup | Semua hidup | per aksi | Lihat "Konfirmasi popup". |
 | Bahasa | English | English / Bahasa Indonesia | Bahasa jendela. |
+| Mata uang perhitungan | USD | USD / Rupiah | Mata uang perkiraan kerugian. Rupiah memakai kurs yang dibaca dari internet. |
 
 Simbol Anda harus punya minimal 2 desimal harga.
 

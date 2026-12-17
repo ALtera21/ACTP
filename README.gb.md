@@ -21,7 +21,7 @@ ACTP places a layered set of MT5 pending orders from a trade plan you paste in (
   </a>
 </p>
 
-> The video shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.4.0.
+> The video shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.5.0.
 
 ## 💻 Requirements
 
@@ -38,7 +38,7 @@ Before installing ACTP, make sure you have:
 
 Download the latest ACTP release from the official GitHub Releases page:
 
-**[CLICK HERE TO DOWNLOAD ACTP – LATEST RELEASE](https://github.com/ALtera21/ACTP/releases/download/v2.4.0/dist.zip)**
+**[CLICK HERE TO DOWNLOAD ACTP – LATEST RELEASE](https://github.com/ALtera21/ACTP/releases/download/v2.5.0/dist.zip)**
 
 1. Download the provided `.zip` file under **Assets**.
 2. Extract the ZIP file to your preferred directory.
@@ -52,13 +52,13 @@ Example:
 C:\ACTP
 ```
 
-**Verify your download (v2.4.0):** in PowerShell run
+**Verify your download (v2.5.0):** in PowerShell run
 ```powershell
 Get-FileHash .\dist.zip -Algorithm SHA256
 ```
-and compare with: `6b9ccf33d6fa7ea744b985ea10677190c4a88ceb72b4d3f059290b0a796db611`
+and compare with: `f6b46f17571de1f597cdcd2b77e0fa1e5ee537203ea3bcba9a7335ee5a228c4f`
 
-**Updating from v2.0.x, v2.1.x, v2.2.0, v2.3.0 or v2.3.1:** close ACTP, extract v2.4.0 into a new folder and run it. Your settings and saved state in `%APPDATA%\ACTP` carry over, and plans that are still open keep running. A choice you already saved (for example Auto-TP off) is kept; the new defaults only apply to settings that were never saved.
+**Updating from v2.0.x to v2.4.x:** close ACTP, extract v2.5.0 into a new folder and run it. Your settings and saved state in `%APPDATA%\ACTP` carry over, and plans that are still open keep running. A choice you already saved (for example Auto-TP off) is kept; the new defaults only apply to settings that were never saved.
 
 **Updating from v1.1.0:** the same steps. Plans still open from v1.1.0 keep their old hold-timer Cut Loss.
 
@@ -95,8 +95,8 @@ Limits: 2 to 200 layers per side, at most 400 orders per plan, prices with 2 dec
 
 | Control | What it does |
 |---|---|
-| **Paste message** tab | Where you paste the message. Under the box, ACTP shows the pips of each side of the plan (for example `BUY range 21.9 pips   |   SELL range 21.9 pips`) before you press Send. |
-| **Manual Input** tab | Build a plan by hand (see "Manual Input" below). The pips of each range show beside its boxes. |
+| **Paste message** tab | Where you paste the message. Under the box, ACTP shows the pips of each side of the plan (for example `BUY range 21.9 pips, cut loss 30%   |   SELL range 21.9 pips, cut loss 30%`) and, on the next row, the estimated loss of each side (see "Estimated loss" below), before you press Send. |
+| **Manual Input** tab | Build a plan by hand (see "Manual Input" below). The pips of each range show beside its boxes, and the estimated loss of each side has its own "loss:" row. |
 | **MultiLayer** box | Optional. Sets the lot multiplier of each layer and the number of layers for the plan you send next (see "MultiLayer" below). |
 | **Layer amount** | How many layers the next plan gets when MultiLayer is empty (2 to 200). |
 | **Lot** | Base lot of each order. A change applies immediately and is saved. It is checked against your broker's minimum, step and maximum. |
@@ -193,13 +193,20 @@ The **Manual Input** tab lets you build a plan without a WhatsApp message. Fill 
 
 | Price | Default |
 |---|---|
-| Cut loss | **Manual cut loss = % of range** (Settings, default 30%) of the range width beyond the far end of the range. A cut loss you type on one side sets the percentage for the other side if that one is empty |
+| Cut loss | **Manual cut loss = ___ % of range** (Settings, default 30%) of the range width, beyond the far end of the range. If you type a Cut Loss on one side, an empty Cut Loss on the other side uses the same percentage. |
 | Stop loss | **Manual SL = x range** (Settings, default 3) times the range width beyond the far end |
 | Take profit | One range width past the top layer |
 
-**One price per side.** Instead of two ranges you can type just **one price on the SELL side and one on the BUY side** (either box) and press any of **add buy PO range**, **add sell PO range** or **add both buy and sell PO range**. The buy and sell buttons then send just their own side, with the same worked-out range and TP. The SELL price is the ceiling (sell distal) and the BUY price is the floor (buy distal). The TP of both sides is exactly in the middle, and each proximal end sits halfway between its distal end and the TP. With 0 = floor and 1 = ceiling, and the default Stop loss multiple of 3, the levels are: Stop loss -0.75, Cut loss -0.075, BUY distal 0, BUY proximal 0.25, TP 0.5, SELL proximal 0.75, SELL distal 1, Cut loss 1.075, Stop loss 1.75. Grey hints beside the boxes show the worked-out range and TP before you send.
+**One price per side.** Instead of two ranges you can type just **one price on the SELL side and one on the BUY side** (either box) and press **add both buy and sell PO range**. The SELL price is the ceiling (sell distal) and the BUY price is the floor (buy distal). The TP of both sides is exactly in the middle, and each proximal end sits halfway between its distal end and the TP. With 0 = floor and 1 = ceiling, and the default Stop loss multiple of 3, the levels are: Stop loss -0.75, Cut loss -0.075, BUY distal 0, BUY proximal 0.25, TP 0.5, SELL proximal 0.75, SELL distal 1, Cut loss 1.075, Stop loss 1.75. Grey hints beside the boxes show the worked-out range and TP before you send.
 
-**Pips.** Next to each range, ACTP shows how wide it is in pips (1 pip = 0.10), also in the one-price-per-side mode, where it shows the pips of the worked-out range.
+**Pips.** Next to each range, ACTP shows how wide it is in pips (1 pip = 0.10), also in the one-price-per-side mode, where it shows the pips of the worked-out range. A Cut Loss you type shows how far beyond the range it is, for example `cut loss = 45% of the range`.
+
+**Estimated loss.** Before you send, ACTP shows what each side would lose if its Cut Loss or its Stop Loss is hit, as one range under the pip count, for example `BUY estimated loss between 124.23 - 212.23 USC ($1.24 - $2.12)`. Hover the **(i)** beside it for the explanation: the loss if the Cut Loss is hit is **at least** the first number (a candle that closes beyond the Cut Loss price can cost more), and the loss if the Stop Loss is hit is the second number.
+
+- It adds up **every layer** at its own lot, using the **Layer amount**, **MultiLayer** and **Lot** boxes as they are now, and it changes as you edit them. A Cut Loss at 0% counts only layer 1.
+- A **cent account** (a symbol ending in `c`, for example `XAUUSDc`) shows USC and dollars. A **standard account** (`XAUUSD`) shows USD only.
+- **Currency:** Settings → **Calculated currency in**, right under Language: **USD** (default) or **Rupiah**. With Rupiah, the dollar amounts are shown in Rupiah, and the **(i)** adds the rate it used, for example `Rate: 1 USD = Rp 16.250` (red and blue). ACTP reads the rate from a free public page over the internet (no account needed), at most once an hour, and keeps the last one it got, so it still shows a number when the internet is down. If it has no rate yet, it shows USD and says so in the **(i)**.
+- It counts 100 per lot for each 1.00 of price. Spread and commission are not included, so treat it as an estimate.
 
 Layers and lots come from the **Layer amount** and **MultiLayer** boxes. The tab writes a normal `PLAN` text and sends it through the same checks as a pasted message, so you get the same summary and confirm popup.
 
@@ -230,7 +237,7 @@ The **MultiLayer** box under the paste box lets you choose the size of every lay
   <img src="docs/multilayer.gif" width="500" alt="Typing a MultiLayer list and seeing the lot of each layer">
 </p>
 
-> The GIF shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.4.0.
+> The GIF shows v1.0.2. See the [release notes](https://github.com/ALtera21/ACTP/releases) for what is new in v2.5.0.
 
 - **Layer 1 is the first price the market reaches** (BUY: the highest entry, SELL: the lowest entry). The larger lots in the examples above are the deepest layers.
 - The list sets the layer count too. ACTP spreads that many layers evenly across the plan's area, whatever number of layers the message says.
@@ -300,6 +307,7 @@ Set these in **Settings...** (or on the main window where noted). Defaults are s
 | Max layers at market per side | 3 | 0 to 200 | See "Late plans". |
 | Auto reconcile | Off | On / Off | See "Auto reconcile". |
 | Manual SL = x range | 3 | 0.1 to 100 | Default Stop loss distance of the Manual Input tab. |
+| Manual cut loss = % of range | 30 | 1 to 500 | Default Cut Loss of the Manual Input tab: this percentage of the range, beyond its far end. |
 | Auto cut loss | On | On / Off | See "Cut Loss". |
 | Use the legacy timer | Off | On / Off | Use the hold-timer + SCL rule instead of candles. |
 | Hold time | 60 s | 10 to 3600 | Legacy timer only: how long a Cut Loss breach must last. |
@@ -307,6 +315,7 @@ Set these in **Settings...** (or on the main window where noted). Defaults are s
 | SCL distance | 15 % | 5 to 95 | Legacy timer only: how far from Cut Loss toward SL the SCL line sits. |
 | Popup confirmation | All On | per action | See "Popup confirmation". |
 | Language | English | English / Bahasa Indonesia | Window language. |
+| Calculated currency in | USD | USD / Rupiah | The currency of the estimated loss. Rupiah uses a rate read from the internet. |
 
 Your symbol must have at least 2 price decimals.
 
